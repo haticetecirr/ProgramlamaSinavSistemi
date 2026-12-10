@@ -29,8 +29,11 @@ public static class QuestionValidator
             case QuestionType.Classic:
                 _ = NormalizeAnswerKeys(request.AcceptedAnswers ?? []);
                 break;
+            case QuestionType.Coding:
+                // [FİNAL] F3: kod soruları ayarları ve test case'leriyle birlikte doğrulanır.
+                CodingQuestionRules.Validate(request.Coding, request.TestCases);
+                break;
             default:
-                // Coding (3) dahil: kod soruları final kapsamındadır.
                 throw Unprocessable(ErrorCodes.UnsupportedQuestionType, "Bu soru tipi desteklenmiyor.");
         }
     }

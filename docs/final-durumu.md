@@ -83,3 +83,64 @@ Tüm çözüm: 0 hata, 0 uyarı. 591/591 test geçti (vize ve F1 dahil 516, Runn
 - **Linux ve macOS denenmedi.** Bu bilgisayarda gerçek Linux/macOS yok. WSL'de gcc var ama .NET kurulu değil. `PosixRlimitSandbox` yazıldı ve derleniyor, fakat çalışırken görülmedi. F2'nin "üç platformda çalışır" ölçütü bu yüzden şimdilik yalnızca Windows için karşılandı.
 - **gcc sürümü:** Bu bilgisayardaki gcc eski MinGW.org 6.3.0 (32 bit). Tasarım MinGW-w64 öneriyor. Kurulum belgesine eklenmeli; yol `RunnerOptions.GccPath` ile ayarlanır.
 - **Sunucuya bağlama F4'te yapılacak:** Runner henüz sunucuya bağlanmadı. `CodeRunQueue`, `CodeEvaluationService` ve `appsettings.json` içindeki `Runner` bölümü F4'ün işidir.
+
+## F3 — Kod sorusu ve test case (2026-12-10)
+
+**Karar (Bölüm 22, K2 — test case ağırlıkları):** Tasarımdaki öneri uygulandı: eğitmen her test case'e ağırlık verir, varsayılan 1. Ağırlıkların puana nasıl yansıyacağı F6'da (`CodingGrader`) kullanılacak.
+
+**Sunucu:**
+
+- Kod sorusu artık kaydedilebiliyor. Vizede reddediliyordu (`UNSUPPORTED_QUESTION_TYPE`).
+- Kod ayarları ve test case'ler soruyla birlikte tek istekte kaydedilir (`SaveQuestionRequest.Coding`, `TestCases`). Böylece vizenin sürümleme kuralı aynen geçerlidir: kilitli kod sorusu düzenlenince yeni sürüm oluşur ve eski sürümün test case'leri değişmez (FT-05).
+- Kurallar (`CodingQuestionRules`):
+  - Girdi şablonu beş şablondan biri olmalıdır ve tek biçimde saklanır.
+  - Süre 100 ms–10 sn, bellek 16 MB–1 GB aralığında olmalıdır.
+  - Ağırlıklar ya üçü birden boştur ya da toplamları 100'dür.
+  - Soruda 1–50 test case olabilir.
+  - Beklenen çıktı boş olamaz; girdi ve çıktı en fazla 1 MB'tır.
+  - Test ağırlığı 0'dan büyük olmalıdır.
+- Tasarım 15.2'deki uç noktalar:
+  - `PUT /api/questions/{id}/coding-spec`
+  - `GET, POST /api/questions/{id}/test-cases`
+  - `PUT, DELETE /api/test-cases/{id}`
+  - Bu uç noktalar yalnızca kilitli olmayan soruda çalışır. Kilitli soruda 409 `QUESTION_LOCKED` döner ve eğitmen soruyu düzenleyip kaydeder (yeni sürüm oluşur). Son test case silinemez.
+- Örnek çözümle doğrulama (FT-06):
+  - `POST /api/questions/validate-coding` formdaki kaydedilmemiş hâli sınar; `POST /api/questions/{id}/validate` kayıtlı soruyu sınar.
+  - Örnek çözüm öğrenci koduyla aynı yoldan geçer: tarama, gcc ve sandbox. Hiçbir şey veritabanına yazılmaz.
+  - gcc yoksa 503 `COMPILER_UNAVAILABLE` döner.
+- Runner sunucuya bağlandı: `appsettings.json` içindeki `Runner` bölümü (gcc yolu, çalışma klasörü `runs/`). `runs/` Git dışındadır.
+- **Geçici kural:** Kod sorulu sınav henüz yayınlanamaz (422 `CODING_NOT_YET_SUPPORTED_IN_EXAMS`). Öğrenci uygulaması bu soruyu F4'e kadar gösteremez. F4 bu kontrolü kaldıracak.
+
+**Eğitmen uygulaması:**
+
+- Soru formuna "Kod (C)" tipi eklendi. Bu tip seçilince `CodingQuestionEditorView` açılır. Formda şunlar var:
+  - başlangıç kodu
+  - beklenen zaman ve bellek karmaşıklığı
+  - girdi şablonu ve değer aralığı
+  - süre ve bellek sınırı
+  - varsayılan ya da soruya özel puan ağırlıkları
+  - test case listesi (girdi, beklenen çıktı, gizli, ağırlık)
+  - örnek çözüm kutusu ve "Doğrula" düğmesi
+- Doğrulamada her test case'in altında OK ya da hatanın türü ile örnek çözümün çıktısı görünür. Derleme hataları satır ve sütunuyla listelenir.
+- Soru bankası listesi, tip filtresi ve sınav editörü "Kod" tipini gösterir.
+
+**Güvenlik:** Derleme sırasında yeni bir uyarı çıktı. JWT kütüphanesinin getirdiği `Microsoft.Bcl.Cryptography 10.0.2` sürümünde yüksek önemde bir açık var (GHSA-jhxf-6qff-p2jg). Düzeltilmiş 10.0.16 sürümü sunucu projesine sabitlendi. Tüm çözümde açıklı paket kalmadı.
+
+**Doğrulama:** 0 hata, 0 uyarı. 624/624 test geçti (sunucu 549, Runner 75).
+
+- FT-05: 5 test case'li kod sorusu kaydedildi. Kilitlenince düzenleme yeni sürüm oluşturdu ve eski sürümün 5 test case'i aynı kimliklerle kaldı.
+- FT-06: 3. testin beklenen çıktısı yanlış yazıldı (6 yerine 9). Doğrulama yalnızca o testi WA olarak gösterdi; düzeltince "Doğrulandı" sonucu geldi. Bu senaryo hem API'de hem eğitmen formunun ViewModel'inde denendi.
+- Ayrıca denendi:
+  - 10 farklı hatalı istek 422 döndü ve hiçbiri kaydedilmedi.
+  - Kilitli soruda tek tek uç noktalar 409 döndü.
+  - Kod sorusundan klasiğe geçişte ayarlar ve testler silindi.
+  - Öğrenci bu uç noktalara erişemedi.
+  - Derleme hatası satırıyla gösterildi.
+  - Yasaklı çağrı derlenmeden reddedildi.
+- Vizedeki "kod sorusu reddedilir" testi "ayarsız kod sorusu reddedilir" olarak güncellendi.
+
+**Açık kalanlar:**
+
+- **Ekran göz ile denetlenmedi.** `CodingQuestionEditorView` derleniyor ve arkasındaki ViewModel akışları testli. Ancak uygulama açılıp ekranın görünümüne bakılmadı.
+- **Karmaşıklık kontrolü F5'te gelecek.** Doğrulama beklenen karmaşıklıkla uyumu henüz kontrol etmiyor; ekranda bu not gösteriliyor.
+- **Linux/macOS hâlâ denenmedi** (F2'deki not geçerli).

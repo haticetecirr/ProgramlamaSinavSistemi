@@ -84,6 +84,17 @@ public static class ErrorCodes
     public const string DuplicateOrderNo = "DUPLICATE_ORDER_NO";
     public const string ExamHasDeletedQuestion = "EXAM_HAS_DELETED_QUESTION";
 
+    // [FİNAL] F3: kod soruları ve test case'ler
+    public const string CodingSpecRequired = "CODING_SPEC_REQUIRED";
+    public const string InvalidCodingSpec = "INVALID_CODING_SPEC";
+    public const string NoTestCases = "NO_TEST_CASES";
+    public const string InvalidTestCase = "INVALID_TEST_CASE";
+    public const string TestCaseNotFound = "TEST_CASE_NOT_FOUND";
+    public const string QuestionLocked = "QUESTION_LOCKED";
+    public const string NotCodingQuestion = "NOT_CODING_QUESTION";
+    public const string CompilerUnavailable = "COMPILER_UNAVAILABLE";
+    public const string CodingNotYetSupportedInExams = "CODING_NOT_YET_SUPPORTED_IN_EXAMS";
+
     // Dokümanın hata tablosunda karşılığı olmayan durum için Aşama 8'de eklendi
     public const string SubmissionNotFound = "SUBMISSION_NOT_FOUND";
 }

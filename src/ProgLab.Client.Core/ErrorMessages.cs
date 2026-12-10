@@ -59,6 +59,13 @@ public static class ErrorMessages
         [ErrorCodes.AnswerNotFound] = "Cevap bulunamadı.",
         [ErrorCodes.OptionNotInQuestion] = "Seçilen şık bu soruya ait değil.",
         [ErrorCodes.AnswerTooLong] = "Cevap en fazla 2000 karakter olabilir.",
+        [ErrorCodes.CodingSpecRequired] = "Kod sorusunda çalışma ayarları zorunludur.",
+        [ErrorCodes.NoTestCases] = "Kod sorusunda en az bir test case olmalıdır.",
+        [ErrorCodes.TestCaseNotFound] = "Test case bulunamadı. Soruyu yeniden açın.",
+        [ErrorCodes.QuestionLocked] = "Bu soru yayınlanmış bir sınavda kullanıldı. Soruyu düzenleyip kaydedin; yeni sürüm oluşur.",
+        [ErrorCodes.NotCodingQuestion] = "Bu işlem yalnızca kod soruları içindir.",
+        [ErrorCodes.CompilerUnavailable] = "Sunucuda C derleyicisi (gcc) bulunamadı. Kurulum belgesindeki gcc adımına bakın.",
+        [ErrorCodes.CodingNotYetSupportedInExams] = "Kod soruları öğrenci kod editörü tamamlanınca sınavda yayınlanabilecek.",
         [ApiException.ConnectionFailed] = "Sunucuya ulaşılamadı. Sunucunun açık olduğunu, adresi ve ağ bağlantınızı kontrol edin; güvenlik duvarı engelliyor olabilir."
     };
 

@@ -34,6 +34,9 @@ public sealed class ProgLabServerFactory(
         builder.UseSetting("ExamTimer:TimeSyncSeconds", timeSyncSeconds.ToString()); // Gereken test açar.
         builder.UseSetting("ExamTimer:CheckSeconds", examCheckSeconds.ToString());
         builder.UseSetting("ExamLogs:Directory", examLogDirectory ?? "");
+        // [FİNAL] Runner: testler bulunan gcc'yi ve geçici bir çalışma klasörünü kullanır.
+        builder.UseSetting("Runner:GccPath", TestGcc.Path ?? "gcc");
+        builder.UseSetting("Runner:WorkRoot", System.IO.Path.Combine(System.IO.Path.GetTempPath(), "proglab-server-tests-runs"));
 
         builder.ConfigureTestServices(services => services.AddSingleton<IStartupFilter, TestIpStartupFilter>());
     }

@@ -4,7 +4,7 @@ namespace ProgLab.Server.Tests;
 
 /// <summary>
 /// Tasarımdaki bağımlılık kurallarını csproj dosyalarından doğrular:
-/// Shared hiçbir projeye bağlı değildir; Server ve Client.Core yalnızca Shared'a,
+/// Shared hiçbir projeye bağlı değildir; Client.Core yalnızca Shared'a, Server Shared'a ve [FİNAL] Runner'a,
 /// iki masaüstü uygulaması yalnızca Client.Core'a bağlıdır.
 /// [FİNAL] Runner veritabanını ve sunucuyu bilmez; yalnızca Shared'a bağlıdır.
 /// </summary>
@@ -12,7 +12,7 @@ public sealed class ProjectDependencyTests
 {
     [Theory]
     [InlineData("ProgLab.Shared")]
-    [InlineData("ProgLab.Server", "ProgLab.Shared")]
+    [InlineData("ProgLab.Server", "ProgLab.Runner", "ProgLab.Shared")]
     [InlineData("ProgLab.Client.Core", "ProgLab.Shared")]
     [InlineData("ProgLab.InstructorApp", "ProgLab.Client.Core")]
     [InlineData("ProgLab.StudentApp", "ProgLab.Client.Core")]

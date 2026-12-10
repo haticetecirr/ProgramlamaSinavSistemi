@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:ProgLab.InstructorApp.ViewModels"
+             xmlns:views="using:ProgLab.InstructorApp.Views"
              x:Class="ProgLab.InstructorApp.Views.QuestionEditorView"
              x:DataType="vm:QuestionEditorViewModel">
   <DockPanel Margin="16">
@@ -14,7 +15,7 @@
     </StackPanel>
 
     <ScrollViewer>
-      <StackPanel Spacing="8" Width="760" HorizontalAlignment="Left" Margin="0,0,16,0">
+      <StackPanel Spacing="8" Width="860" HorizontalAlignment="Left" Margin="0,0,16,0">
         <TextBlock Classes="title" Text="{Binding Heading}" />
 
         <Border IsVisible="{Binding IsLocked}" Padding="10" BorderBrush="#FFB300" BorderThickness="1" CornerRadius="4">
@@ -25,6 +26,7 @@
         <StackPanel Orientation="Horizontal" Spacing="16">
           <RadioButton GroupName="questionType" Content="Çoktan seçmeli" IsChecked="{Binding IsMultipleChoice}" AutomationProperties.Name="Çoktan seçmeli" />
           <RadioButton GroupName="questionType" Content="Klasik" IsChecked="{Binding IsClassic}" AutomationProperties.Name="Klasik" />
+          <RadioButton GroupName="questionType" Content="Kod (C)" IsChecked="{Binding IsCoding}" AutomationProperties.Name="Kod sorusu" />
         </StackPanel>
 
         <TextBlock Text="Başlık (listede görünür)" />
@@ -80,6 +82,11 @@
           </ItemsControl>
           <Button Content="Cevap ekle" Command="{Binding AddAnswerKeyCommand}" AutomationProperties.Name="Cevap ekle" />
         </StackPanel>
+
+        <!-- [FİNAL] Kod sorusu -->
+        <Panel IsVisible="{Binding IsCoding}">
+          <views:CodingQuestionEditorView DataContext="{Binding Coding}" />
+        </Panel>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

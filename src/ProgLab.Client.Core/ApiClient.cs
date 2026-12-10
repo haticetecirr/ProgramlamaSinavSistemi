@@ -134,6 +134,28 @@ public sealed class ApiClient(HttpClient http, TokenStore? tokens = null)
     public Task DeleteQuestionAsync(int id, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Delete, $"api/questions/{id}", null, ct);
 
+    // [FİNAL] F3: kod soruları
+    public Task<CodingSpecDto> PutCodingSpecAsync(int questionId, CodingSpecInput spec, CancellationToken ct = default) =>
+        SendAsync<CodingSpecDto>(HttpMethod.Put, $"api/questions/{questionId}/coding-spec", spec, ct);
+
+    public Task<IReadOnlyList<TestCaseDto>> GetTestCasesAsync(int questionId, CancellationToken ct = default) =>
+        SendAsync<IReadOnlyList<TestCaseDto>>(HttpMethod.Get, $"api/questions/{questionId}/test-cases", null, ct);
+
+    public Task<TestCaseDto> AddTestCaseAsync(int questionId, TestCaseInput testCase, CancellationToken ct = default) =>
+        SendAsync<TestCaseDto>(HttpMethod.Post, $"api/questions/{questionId}/test-cases", testCase, ct);
+
+    public Task<TestCaseDto> UpdateTestCaseAsync(int testCaseId, TestCaseInput testCase, CancellationToken ct = default) =>
+        SendAsync<TestCaseDto>(HttpMethod.Put, $"api/test-cases/{testCaseId}", testCase, ct);
+
+    public Task DeleteTestCaseAsync(int testCaseId, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, $"api/test-cases/{testCaseId}", null, ct);
+
+    public Task<CodingValidationResult> ValidateCodingDraftAsync(ValidateCodingDraftRequest request, CancellationToken ct = default) =>
+        SendAsync<CodingValidationResult>(HttpMethod.Post, "api/questions/validate-coding", request, ct);
+
+    public Task<CodingValidationResult> ValidateQuestionSolutionAsync(int questionId, string solutionCode, CancellationToken ct = default) =>
+        SendAsync<CodingValidationResult>(HttpMethod.Post, $"api/questions/{questionId}/validate", new ValidateSolutionRequest(solutionCode), ct);
+
     public Task<PagedResult<ExamSummaryDto>> GetExamsAsync(ExamStatus? status = null, int? classId = null, int page = 1, int pageSize = 200, CancellationToken ct = default)
     {
         var path = $"api/exams?page={page}&pageSize={pageSize}";

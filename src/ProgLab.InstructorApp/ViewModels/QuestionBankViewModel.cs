@@ -26,7 +26,8 @@ public sealed partial class QuestionBankViewModel(ApiClient api, Action<int?> op
     [
         new(null, "Tüm tipler"),
         new(QuestionType.MultipleChoice, "Çoktan seçmeli"),
-        new(QuestionType.Classic, "Klasik")
+        new(QuestionType.Classic, "Klasik"),
+        new(QuestionType.Coding, "Kod")
     ];
 
     [ObservableProperty]

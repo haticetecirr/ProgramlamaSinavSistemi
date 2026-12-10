@@ -178,6 +178,13 @@ public sealed class ExamService(
             throw Unprocessable(ErrorCodes.ExamHasDeletedQuestion, "Sınavda bankadan silinmiş bir soru var. Soruyu listeden çıkarın.");
         }
 
+        // [FİNAL] Geçici kural: öğrenci kod editörü ve değerlendirme F4'te gelir. O zamana kadar kod sorulu sınav
+        // yayınlanmaz; yayınlansaydı öğrenci uygulaması bu soruyu gösteremezdi. F4 bu kontrolü kaldırır.
+        if (exam.Questions.Any(q => q.Question!.Type == QuestionType.Coding))
+        {
+            throw Unprocessable(ErrorCodes.CodingNotYetSupportedInExams, "Kod soruları öğrenci kod editörü tamamlanınca (F4) sınavda yayınlanabilecek.");
+        }
+
         if (!await db.ClassMembers.AnyAsync(m => m.ClassId == exam.ClassId, ct))
         {
             throw Unprocessable(ErrorCodes.ClassHasNoStudents, "Seçilen şubede öğrenci yok.");

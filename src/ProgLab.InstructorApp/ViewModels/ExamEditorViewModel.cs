@@ -310,7 +310,7 @@ public sealed partial class ExamEditorViewModel : ObservableObject
 
     private static string DescribeExamQuestion(ExamQuestionDto q)
     {
-        var type = q.Type == QuestionType.MultipleChoice ? "Çoktan seçmeli" : "Klasik";
+        var type = QuestionRow.TypeLabel(q.Type);
         var note = q.IsDeleted ? " · BANKADAN SİLİNMİŞ" : q.IsCurrent ? "" : " · Eski sürüm";
         return $"{type} · Sürüm {q.VersionNo}{note}";
     }

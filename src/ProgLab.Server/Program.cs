@@ -7,6 +7,11 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using ProgLab.Runner;
+using ProgLab.Runner.Compilation;
+using ProgLab.Runner.Execution;
+using ProgLab.Runner.Sandbox;
+using ProgLab.Runner.Testing;
 using ProgLab.Server.Background;
 using ProgLab.Server.Data;
 using ProgLab.Server.Data.Seed;
@@ -53,6 +58,21 @@ builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<ClassService>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<QuestionService>();
+
+// [FİNAL] Runner: gcc ile derleme ve sınırlı çalıştırma. Yollar ve sınırlar appsettings.json "Runner" bölümünden gelir.
+var runnerOptions = builder.Configuration.GetSection(RunnerOptions.SectionName).Get<RunnerOptions>() ?? new RunnerOptions();
+if (!Path.IsPathRooted(runnerOptions.WorkRoot))
+{
+    runnerOptions.WorkRoot = Path.Combine(builder.Environment.ContentRootPath, runnerOptions.WorkRoot);
+}
+
+builder.Services.AddSingleton(runnerOptions);
+builder.Services.AddSingleton(ProcessSandbox.ForCurrentPlatform());
+builder.Services.AddSingleton(new ConcurrencyGate(runnerOptions.EffectiveParallelJobs));
+builder.Services.AddSingleton<GccCompiler>();
+builder.Services.AddSingleton<TestCaseRunner>();
+builder.Services.AddScoped<CodingValidationService>();
+builder.Services.AddScoped<CodingQuestionService>();
 builder.Services.AddScoped<ExamService>();
 builder.Services.AddScoped<ResultService>();
 builder.Services.AddScoped<LogQueryService>();

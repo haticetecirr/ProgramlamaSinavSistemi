@@ -2,7 +2,7 @@
 
 Yerel ağda çalışan masaüstü sınav platformu. C#, .NET 10, Avalonia UI, ASP.NET Core ve PostgreSQL ile geliştirilir.
 
-Şu anki durum: **Final — F2 (Runner çekirdeği: derleme ve sandbox)**. Vize `v1.0-vize` etiketindedir ve tüm vize özellikleri çalışır; final ilerleyişi [final durumu](docs/final-durumu.md) belgesindedir. Gerçek laboratuvar denemesi için [deneme listesine](docs/laboratuvar-deneme-listesi.md) bakın.
+Şu anki durum: **Final — F3 (kod sorusu, test case ve örnek çözümle doğrulama)**. Vize `v1.0-vize` etiketindedir ve tüm vize özellikleri çalışır; final ilerleyişi [final durumu](docs/final-durumu.md) belgesindedir. Gerçek laboratuvar denemesi için [deneme listesine](docs/laboratuvar-deneme-listesi.md) bakın.
 
 ## Projeler
 
