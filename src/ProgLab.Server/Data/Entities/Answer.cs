@@ -15,6 +15,9 @@ public class Answer
     /// <summary>Klasik soru için yazılan metin.</summary>
     public string? TextAnswer { get; set; }
 
+    /// <summary>[FİNAL] Kod sorusu için öğrencinin güncel kodu (otomatik kayıt).</summary>
+    public string? CodeText { get; set; }
+
     public decimal? Score { get; set; }
     public GradedBy? GradedBy { get; set; }
     public string? GradedNote { get; set; }

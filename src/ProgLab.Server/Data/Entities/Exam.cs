@@ -20,6 +20,9 @@ public class Exam
     /// <summary>[İsteğe Bağlı Geliştirme] Öğrenciye sonuç gösterimi için ayrıldı.</summary>
     public DateTimeOffset? ResultsPublishedAt { get; set; }
 
+    /// <summary>[FİNAL] Soru başına deneme (derleme) hakkı; boş = sınırsız.</summary>
+    public int? MaxCodeRuns { get; set; }
+
     public int CreatedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

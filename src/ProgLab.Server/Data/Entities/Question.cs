@@ -30,4 +30,10 @@ public class Question
     public User? Creator { get; set; }
     public List<QuestionOption> Options { get; set; } = [];
     public List<ClassicAnswerKey> AnswerKeys { get; set; } = [];
+
+    /// <summary>[FİNAL] Yalnızca kod sorularında dolu.</summary>
+    public CodingSpec? CodingSpec { get; set; }
+
+    /// <summary>[FİNAL] Kod sorusunun test case'leri.</summary>
+    public List<TestCase> TestCases { get; set; } = [];
 }
