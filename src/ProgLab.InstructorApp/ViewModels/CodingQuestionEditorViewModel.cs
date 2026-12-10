@@ -93,7 +93,11 @@ public sealed partial class CodingQuestionEditorViewModel : ObservableObject
     public ObservableCollection<string> Diagnostics { get; } = [];
 
     public string ComplexityNote { get; } =
-        "Karmaşıklık ölçüme dayalı bir tahmindir. Beklenen karmaşıklıkla uyum kontrolü karmaşıklık analizi aşamasında (F5) eklenecek; şimdilik yalnızca derleme ve testler doğrulanır.";
+        "Karmaşıklık ölçüme dayalı tahmindir. Doğrula, örnek çözüm en az bir testi geçerse onu büyüyen girdilerle de çalıştırıp " +
+        "ölçülen karmaşıklığı beklenenle karşılaştırır (birkaç saniye sürer). O(n) ile O(n log n) ölçümle en zor ayrılan sınıflardır.";
+
+    /// <summary>[F5] Doğrulamada ölçülen zaman ve bellek karmaşıklığı, beklenenle karşılaştırmalı.</summary>
+    public ObservableCollection<string> ComplexityResults { get; } = [];
 
     [ObservableProperty]
     private string _starterCode = "#include <stdio.h>\n\nint main(void) {\n    \n    return 0;\n}\n";
@@ -280,6 +284,17 @@ public sealed partial class CodingQuestionEditorViewModel : ObservableObject
                 : $"{StatusLabel(check.Status)} · Örnek çözümün çıktısı: {Shorten(check.ActualOutput)}";
         }
 
+        if (result.Complexity is { } c)
+        {
+            ComplexityResults.Add(DescribeComplexity("Zaman", c.TimeStatus, c.TimeClass, c.TimeFitR2, c.TimeMatches, c.TimeReason, ExpectedTime));
+            ComplexityResults.Add(DescribeComplexity("Bellek", c.SpaceStatus, c.SpaceClass, c.SpaceFitR2, c.SpaceMatches, c.SpaceReason, ExpectedSpace));
+            ComplexityResults.Add($"Ölçüm: {c.StopReason}.");
+        }
+        else if (result.CompiledOk == true && result.Tests.All(t => t.Status != TestStatus.Ok))
+        {
+            ComplexityResults.Add("Karmaşıklık ölçülmedi: örnek çözüm hiçbir testi geçmedi.");
+        }
+
         if (result.ScanFindings.Count > 0)
             ShowSummary("Örnek çözümde yasaklı bir çağrı var; derlenmedi.", passed: false);
         else if (result.CompiledOk == false)
@@ -299,6 +314,26 @@ public sealed partial class CodingQuestionEditorViewModel : ObservableObject
         return oneLine.Length > 120 ? oneLine[..120] + "…" : oneLine;
     }
 
+    /// <summary>"Zaman: O(n) ✓ beklenen O(n log n) ile uyumlu (R² 0,99)" veya "Zaman: Belirlenemedi — neden".</summary>
+    public static string DescribeComplexity(string label, ComplexityStatus status, ComplexityClass? measured, decimal? r2,
+        bool? matches, string reason, ComplexityOption? expected)
+    {
+        if (status != ComplexityStatus.Estimated || measured is null)
+        {
+            return $"{label}: Belirlenemedi — {reason}";
+        }
+
+        var fit = r2 is { } value ? $" (R² {value:0.00})" : "";
+        var expectedText = expected is null ? "" : $" beklenen {expected.Label}";
+        var verdict = matches switch
+        {
+            true => $"✓{expectedText} ile uyumlu",
+            false => $"✗{expectedText} değerinden kötü",
+            null => ""
+        };
+        return $"{label}: {CodeRunTexts.ComplexityLabel(measured.Value)} {verdict}{fit}".TrimEnd();
+    }
+
     private void ShowSummary(string text, bool passed)
     {
         ValidationPassed = passed;
@@ -309,6 +344,7 @@ public sealed partial class CodingQuestionEditorViewModel : ObservableObject
     {
         ValidationSummary = null;
         Diagnostics.Clear();
+        ComplexityResults.Clear();
         foreach (var row in TestCases)
         {
             row.ResultText = null;

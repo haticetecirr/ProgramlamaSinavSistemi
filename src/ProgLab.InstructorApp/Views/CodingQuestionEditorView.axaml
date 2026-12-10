@@ -119,6 +119,13 @@
         </DataTemplate>
       </ItemsControl.ItemTemplate>
     </ItemsControl>
+    <ItemsControl ItemsSource="{Binding ComplexityResults}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
     <TextBlock Text="{Binding ComplexityNote}" Opacity="0.7" TextWrapping="Wrap" FontStyle="Italic" />
   </StackPanel>
 </UserControl>

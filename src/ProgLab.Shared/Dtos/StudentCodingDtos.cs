@@ -52,7 +52,37 @@ public sealed record StudentCodeRunDto(
     IReadOnlyList<CodeDiagnosticDto> Diagnostics,
     IReadOnlyList<StudentTestResultDto> Tests,
     int? MaxRuns,
-    int RunsUsed);
+    int RunsUsed,
+    StudentComplexityDto? Complexity = null);
+
+/// <summary>
+/// [F5] Öğrencinin gördüğü karmaşıklık tahmini: yalnızca tahmin edilen sınıflar (sınıf boşsa "Belirlenemedi").
+/// Beklenen karmaşıklık ve uyum bilgisi öğrenciye gönderilmez (ipucu olmasın).
+/// </summary>
+public sealed record StudentComplexityDto(
+    ComplexityStatus TimeStatus,
+    ComplexityClass? TimeClass,
+    ComplexityStatus SpaceStatus,
+    ComplexityClass? SpaceClass);
+
+/// <summary>[F5] Ham ölçüm (eğitmen raporu ve grafikler için). Bellek, taban bellek çıkarılmış değerdir.</summary>
+public sealed record ComplexityMeasurementDto(int N, short RepeatNo, decimal? ExecTimeMs, int? PeakMemoryKb, bool TimedOut);
+
+/// <summary>[F5] Eğitmenin gördüğü karmaşıklık sonucu: tahmin, R², beklenenle uyum, eğitmen kararı ve ham ölçümler.</summary>
+public sealed record ComplexityResultDto(
+    ComplexityStatus TimeStatus,
+    ComplexityClass? TimeClass,
+    decimal? TimeFitR2,
+    bool? TimeMatches,
+    ComplexityStatus SpaceStatus,
+    ComplexityClass? SpaceClass,
+    decimal? SpaceFitR2,
+    bool? SpaceMatches,
+    ComplexityClass? ExpectedTime,
+    ComplexityClass? ExpectedSpace,
+    bool? InstructorTimeDecision,
+    bool? InstructorSpaceDecision,
+    IReadOnlyList<ComplexityMeasurementDto> Measurements);
 
 /// <summary>[FİNAL] Eğitmenin gördüğü test sonucu (gizli testler dahil).</summary>
 public sealed record TestResultDto(
@@ -79,7 +109,8 @@ public sealed record CodeRunDto(
     DateTimeOffset? StartedAt,
     DateTimeOffset? FinishedAt,
     IReadOnlyList<CodeDiagnosticDto> Diagnostics,
-    IReadOnlyList<TestResultDto> Tests);
+    IReadOnlyList<TestResultDto> Tests,
+    ComplexityResultDto? Complexity = null);
 
 /// <summary>[FİNAL] Çalıştırma bitti bildirimi; yalnızca çalıştırmayı isteyen öğrenciye gider.</summary>
 public sealed record CodeRunFinishedEvent(long RunId, int ExamQuestionId, RunStatus Status);

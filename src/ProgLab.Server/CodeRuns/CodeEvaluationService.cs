@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using ProgLab.Runner;
 using ProgLab.Runner.Compilation;
+using ProgLab.Runner.Complexity;
 using ProgLab.Runner.Execution;
 using ProgLab.Runner.Sandbox;
 using ProgLab.Runner.Testing;
@@ -19,6 +20,8 @@ namespace ProgLab.Server.CodeRuns;
 /// <summary>
 /// [FİNAL] Tasarım 15.3: öğrencinin deneme isteği, kuyruktaki çalıştırmanın işlenmesi (tarama → derleme → testler)
 /// ve sonuçların okunması. Deneme yalnızca açık testleri, resmi değerlendirme tüm testleri çalıştırır.
+/// [F5] En az bir test geçtiyse karmaşıklık ölçülür (Tasarım 16.2); aynı soruda aynı kod daha önce ölçüldüyse
+/// sonuç yeniden kullanılır (deneme ile teslimdeki resmi çalıştırma çoğu zaman aynı koddur).
 /// </summary>
 public sealed class CodeEvaluationService(
     AppDbContext db,
@@ -28,6 +31,7 @@ public sealed class CodeEvaluationService(
     GccCompiler compiler,
     TestCaseRunner testRunner,
     ConcurrencyGate gate,
+    ComplexityAnalyzer complexity,
     GradingService grading,
     ExamNotifier notifier,
     ILogger<CodeEvaluationService> logger)
@@ -131,6 +135,7 @@ public sealed class CodeEvaluationService(
             .Include(r => r.Answer).ThenInclude(a => a!.Submission).ThenInclude(s => s!.Exam)
             .Include(r => r.Diagnostics)
             .Include(r => r.TestResults).ThenInclude(t => t.TestCase)
+            .Include(r => r.ComplexityResult)
             .AsSplitQuery()
             .SingleOrDefaultAsync(r => r.Id == runId, ct)
             ?? throw RunNotFound();
@@ -147,8 +152,10 @@ public sealed class CodeEvaluationService(
             .Select(t => new StudentTestResultDto(t.TestCase!.OrderNo, t.Status, t.TestCase.InputData, t.TestCase.ExpectedOutput, t.ActualOutput, t.ExecTimeMs))
             .ToList();
 
+        var c = run.ComplexityResult;
         return new StudentCodeRunDto(run.Id, run.Kind, run.Status, run.ScanRejected, run.CompiledOk, run.CompilerOutput,
-            ToDiagnostics(run), tests, run.Answer.Submission.Exam!.MaxCodeRuns, used);
+            ToDiagnostics(run), tests, run.Answer.Submission.Exam!.MaxCodeRuns, used,
+            c is null ? null : new StudentComplexityDto(c.TimeStatus, c.TimeClass, c.SpaceStatus, c.SpaceClass));
     }
 
     /// <summary>Eğitmen için tam sonuç: kod, gizli testler dahil tüm sonuçlar.</summary>
@@ -157,6 +164,9 @@ public sealed class CodeEvaluationService(
         var run = await db.CodeRuns.AsNoTracking()
             .Include(r => r.Diagnostics)
             .Include(r => r.TestResults).ThenInclude(t => t.TestCase)
+            .Include(r => r.ComplexityResult)
+            .Include(r => r.Measurements)
+            .Include(r => r.Answer).ThenInclude(a => a!.ExamQuestion).ThenInclude(q => q!.Question).ThenInclude(q => q!.CodingSpec)
             .AsSplitQuery()
             .SingleOrDefaultAsync(r => r.Id == runId, ct)
             ?? throw RunNotFound();
@@ -166,7 +176,19 @@ public sealed class CodeEvaluationService(
             .ToList();
 
         return new CodeRunDto(run.Id, run.AnswerId, run.Kind, run.Status, run.CodeSnapshot, run.ScanRejected, run.CompiledOk,
-            run.CompilerOutput, run.RequestedAt, run.StartedAt, run.FinishedAt, ToDiagnostics(run), tests);
+            run.CompilerOutput, run.RequestedAt, run.StartedAt, run.FinishedAt, ToDiagnostics(run), tests, ToComplexityDto(run));
+    }
+
+    private static ComplexityResultDto? ToComplexityDto(CodeRun run)
+    {
+        if (run.ComplexityResult is not { } c) return null;
+        var spec = run.Answer?.ExamQuestion?.Question?.CodingSpec;
+        var measurements = run.Measurements.OrderBy(m => m.N).ThenBy(m => m.RepeatNo)
+            .Select(m => new ComplexityMeasurementDto(m.N, m.RepeatNo, m.ExecTimeMs, m.PeakMemoryKb, m.TimedOut))
+            .ToList();
+        return new ComplexityResultDto(c.TimeStatus, c.TimeClass, c.TimeFitR2, c.TimeMatches, c.SpaceStatus, c.SpaceClass,
+            c.SpaceFitR2, c.SpaceMatches, spec?.ExpectedTimeComplexity, spec?.ExpectedSpaceComplexity,
+            c.InstructorTimeDecision, c.InstructorSpaceDecision, measurements);
     }
 
     /// <summary>Sonuçları çalıştırmaya ekler. Değerlendirme yapılamadıysa (derleyici yok) false döner.</summary>
@@ -193,8 +215,8 @@ public sealed class CodeEvaluationService(
             return false;
         }
 
-        using var slot = await gate.EnterJobAsync(ct);
         using var work = WorkDirectory.Create(options.WorkRoot);
+        using var slot = await gate.EnterJobAsync(ct);
 
         // 2. Derleme.
         var compile = await compiler.CompileAsync(run.CodeSnapshot, work, ct);
@@ -231,7 +253,130 @@ public sealed class CodeEvaluationService(
             });
         }
 
+        // 4. Karmaşıklık: hatalı çıktı veren programın karmaşıklığı anlamlı değildir; en az bir test geçmeli (Tasarım 16.2).
+        //    Ölçüm tüm iş yuvalarını ister: kendi yuvamızı bırakmadan beklersek kilitlenir. Çalışma klasörü yaşamaya devam eder.
+        slot.Dispose();
+        if (run.TestResults.Any(t => t.Status == TestStatus.Ok))
+        {
+            await AddComplexityAsync(run, question, compile.ExecutablePath!, work.Path, ct);
+        }
+
         return true;
+    }
+
+    /// <summary>
+    /// Ölçüm sonucunu çalıştırmaya ekler. Aynı soruda aynı kodun sonucu varsa (ör. deneme → resmi teslim) yeniden kullanılır.
+    /// Ölçüm hata verirse çalıştırma yine tamamlanır; yalnızca karmaşıklık sonucu olmaz (puan testlerden gelir).
+    /// </summary>
+    private async Task AddComplexityAsync(CodeRun run, Question question, string executablePath, string workDirectory, CancellationToken ct)
+    {
+        var spec = question.CodingSpec!;
+        var previous = await db.CodeRuns.AsNoTracking()
+            .Where(r => r.Id != run.Id && r.CodeHash == run.CodeHash && r.ComplexityResult != null && r.Answer!.ExamQuestion!.QuestionId == question.Id)
+            .OrderByDescending(r => r.Id)
+            .Select(r => new { Result = r.ComplexityResult!, r.Measurements })
+            .FirstOrDefaultAsync(ct);
+        if (previous is not null)
+        {
+            run.ComplexityResult = new ComplexityResult
+            {
+                TimeClass = previous.Result.TimeClass,
+                TimeFitR2 = previous.Result.TimeFitR2,
+                TimeStatus = previous.Result.TimeStatus,
+                TimeMatches = previous.Result.TimeMatches,
+                SpaceClass = previous.Result.SpaceClass,
+                SpaceFitR2 = previous.Result.SpaceFitR2,
+                SpaceStatus = previous.Result.SpaceStatus,
+                SpaceMatches = previous.Result.SpaceMatches
+            };
+            run.Measurements.AddRange(previous.Measurements.Select(m => new ComplexityMeasurement
+            {
+                BenchmarkInputId = m.BenchmarkInputId,
+                N = m.N,
+                RepeatNo = m.RepeatNo,
+                ExecTimeMs = m.ExecTimeMs,
+                PeakMemoryKb = m.PeakMemoryKb,
+                TimedOut = m.TimedOut
+            }));
+            return;
+        }
+
+        var inputIds = new Dictionary<int, int>();
+        ComplexityOutcome? outcome;
+        try
+        {
+            outcome = await complexity.MeasureAsync(executablePath, workDirectory, spec.InputFormat, spec.TimeLimitMs, spec.MemoryLimitKb,
+                async (n, token) =>
+                {
+                    var (id, input) = await GetOrCreateBenchmarkInputAsync(question.Id, InputFormat.Parse(spec.InputFormat), n, token);
+                    inputIds[n] = id;
+                    return input;
+                }, ct);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            logger.LogError(e, "Karmaşıklık ölçümü başarısız (çalıştırma {RunId})", run.Id);
+            return;
+        }
+
+        if (outcome is null) return;
+
+        var baseline = outcome.Benchmark.BaselineMemoryKb ?? 0;
+        run.Measurements.AddRange(outcome.Benchmark.Samples
+            .Where(s => inputIds.ContainsKey(s.N))
+            .Select(s => new ComplexityMeasurement
+            {
+                BenchmarkInputId = inputIds[s.N],
+                N = s.N,
+                RepeatNo = s.RepeatNo,
+                ExecTimeMs = s.ExecTimeMs is { } ms ? Math.Round((decimal)ms, 3) : null,
+                PeakMemoryKb = s.PeakMemoryKb is { } kb ? (int)Math.Max(0, kb - baseline) : null,
+                TimedOut = s.TimedOut
+            }));
+        run.ComplexityResult = new ComplexityResult
+        {
+            TimeClass = outcome.Time.Class,
+            TimeFitR2 = ComplexityAnalyzer.R2(outcome.Time),
+            TimeStatus = outcome.Time.Status,
+            TimeMatches = ComplexityAnalyzer.Matches(outcome.Time, spec.ExpectedTimeComplexity),
+            SpaceClass = outcome.Space.Class,
+            SpaceFitR2 = ComplexityAnalyzer.R2(outcome.Space),
+            SpaceStatus = outcome.Space.Status,
+            SpaceMatches = ComplexityAnalyzer.Matches(outcome.Space, spec.ExpectedSpaceComplexity)
+        };
+    }
+
+    /// <summary>
+    /// Tasarım 16.2 madde 2: ölçüm girdileri soru başına sabit tohumla bir kez üretilir ve saklanır; aynı sorudaki
+    /// herkes aynı girdilerle ölçülür. Aynı anda iki ekleme olursa benzersiz indeks sayesinde biri kazanır.
+    /// </summary>
+    private async Task<(int Id, BenchmarkInputData Input)> GetOrCreateBenchmarkInputAsync(int questionId, InputFormat format, int n, CancellationToken ct)
+    {
+        var seed = InputGenerator.SeedFor(n);
+        var existing = await FindBenchmarkInputAsync(questionId, n, seed, ct);
+        if (existing is null)
+        {
+            var data = InputGenerator.Generate(format, n, seed);
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                 INSERT INTO benchmark_inputs (question_id, n, seed, input_data, created_at)
+                 VALUES ({questionId}, {n}, {seed}, {data}, {DateTimeOffset.UtcNow})
+                 ON CONFLICT (question_id, n, seed) DO NOTHING
+                 """, ct);
+            existing = await FindBenchmarkInputAsync(questionId, n, seed, ct)
+                       ?? throw new InvalidOperationException("Ölçüm girdisi kaydedilemedi.");
+        }
+
+        return (existing.Value.Id, new BenchmarkInputData(n, seed, existing.Value.Data));
+    }
+
+    private async Task<(int Id, string Data)?> FindBenchmarkInputAsync(int questionId, int n, int seed, CancellationToken ct)
+    {
+        var row = await db.BenchmarkInputs.AsNoTracking()
+            .Where(b => b.QuestionId == questionId && b.N == n && b.Seed == seed)
+            .Select(b => new { b.Id, b.InputData })
+            .SingleOrDefaultAsync(ct);
+        return row is null ? null : (row.Id, row.InputData);
     }
 
     /// <summary>

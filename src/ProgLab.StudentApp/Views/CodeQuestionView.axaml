@@ -35,6 +35,10 @@
     <TextBlock Text="{Binding ResultSummary}" TextWrapping="Wrap" FontWeight="SemiBold"
                IsVisible="{Binding ResultSummary, Converter={x:Static ObjectConverters.IsNotNull}}"
                Foreground="{Binding ResultIsOk, Converter={x:Static vm:ResultBrushConverter.Instance}}" />
+    <StackPanel Spacing="2" IsVisible="{Binding ComplexityText, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <TextBlock Text="{Binding ComplexityText}" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding ComplexityNote}" Opacity="0.7" FontStyle="Italic" TextWrapping="Wrap" />
+    </StackPanel>
     <ItemsControl ItemsSource="{Binding Diagnostics}">
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="x:String">

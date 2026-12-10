@@ -62,4 +62,22 @@ public sealed record CodingValidationResult(
     bool? CompiledOk,
     string? CompilerOutput,
     IReadOnlyList<CompileDiagnosticDto> Diagnostics,
-    IReadOnlyList<TestCaseCheckDto> Tests);
+    IReadOnlyList<TestCaseCheckDto> Tests,
+    ComplexityCheckDto? Complexity = null);
+
+/// <summary>
+/// [F5] "Doğrula" sırasında örnek çözümün ölçülen karmaşıklığı ve beklenenle uyumu (Matches boşsa belirlenemedi).
+/// Reason, tahminin gerekçesidir ("Program çok hızlı…" gibi); StopReason ölçümün neden durduğunu söyler.
+/// </summary>
+public sealed record ComplexityCheckDto(
+    ComplexityStatus TimeStatus,
+    ComplexityClass? TimeClass,
+    decimal? TimeFitR2,
+    bool? TimeMatches,
+    string TimeReason,
+    ComplexityStatus SpaceStatus,
+    ComplexityClass? SpaceClass,
+    decimal? SpaceFitR2,
+    bool? SpaceMatches,
+    string SpaceReason,
+    string StopReason);

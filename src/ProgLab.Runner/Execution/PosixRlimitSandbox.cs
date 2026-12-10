@@ -56,7 +56,8 @@ public sealed class PosixRlimitSandbox : IProcessSandbox
         var memoryExceeded = false;
         long peakKb = 0;
 
-        var writer = BoundedReader.WriteAndCloseAsync(process.StandardInput.BaseStream, request.StandardInput);
+        var stdinBytes = request.StandardInputFile is { } inputFile ? await File.ReadAllBytesAsync(inputFile, cancellationToken) : request.StandardInput;
+        var writer = BoundedReader.WriteAndCloseAsync(process.StandardInput.BaseStream, stdinBytes);
         var outReader = BoundedReader.ReadAsync(process.StandardOutput.BaseStream, limits.MaxOutputBytes, () =>
         {
             outputExceeded = true;

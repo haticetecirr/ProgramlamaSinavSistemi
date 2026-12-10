@@ -89,6 +89,12 @@ public sealed partial class CodeQuestionViewModel : PaperQuestionViewModel
     [ObservableProperty]
     private string? _errorMessage;
 
+    /// <summary>[F5] Tahmini zaman ve bellek karmaşıklığı (ölçülmediyse nedeni); yoksa boş.</summary>
+    [ObservableProperty]
+    private string? _complexityText;
+
+    public string ComplexityNote => CodeRunTexts.ComplexityNote;
+
     public ObservableCollection<string> Diagnostics { get; } = [];
 
     public ObservableCollection<TestResultRow> TestResults { get; } = [];
@@ -150,7 +156,7 @@ public sealed partial class CodeQuestionViewModel : PaperQuestionViewModel
             var request = await _runs!.RunAsync(ExamQuestionId, CodeText);
             RunStatusText = request.QueuePosition > 0
                 ? $"Sırada: önünüzde {request.QueuePosition} çalıştırma var…"
-                : "Derleniyor ve çalıştırılıyor…";
+                : "Derleniyor, çalıştırılıyor ve karmaşıklık ölçülüyor (birkaç saniye sürebilir)…";
             Show(await _runs.WaitAsync(request.RunId));
         }
         catch (ApiException ex)
@@ -191,6 +197,21 @@ public sealed partial class CodeQuestionViewModel : PaperQuestionViewModel
         }
 
         (ResultSummary, ResultIsOk) = Summarize(run);
+        ComplexityText = DescribeComplexity(run);
+    }
+
+    private static string? DescribeComplexity(StudentCodeRunDto run)
+    {
+        if (run.Complexity is { } c)
+        {
+            return $"Tahmini karmaşıklık — zaman: {CodeRunTexts.ComplexityEstimate(c.TimeStatus, c.TimeClass)}, " +
+                   $"bellek: {CodeRunTexts.ComplexityEstimate(c.SpaceStatus, c.SpaceClass)}";
+        }
+
+        // Karmaşıklık yalnızca en az bir test geçtiyse ölçülür (hatalı çıktı veren programınki anlamlı değildir).
+        return run is { Status: RunStatus.Done, CompiledOk: true, Tests.Count: > 0 } && run.Tests.All(t => t.Status != TestStatus.Ok)
+            ? "Karmaşıklık ölçülmedi: önce en az bir testin geçmesi gerekir."
+            : null;
     }
 
     private (string Text, bool Ok) Summarize(StudentCodeRunDto run)

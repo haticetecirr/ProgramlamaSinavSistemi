@@ -46,6 +46,12 @@ public sealed class WindowsJobSandbox : IProcessSandbox
             },
             ProcessMemoryLimit = (UIntPtr)((ulong)limits.MemoryLimitKb * 1024),
         };
+        if (limits.PreferPerformanceCores && PerformanceCoreMask.Value is { } mask)
+        {
+            info.BasicLimitInformation.LimitFlags |= Native.JOB_OBJECT_LIMIT_AFFINITY;
+            info.BasicLimitInformation.Affinity = mask;
+        }
+
         if (!Native.SetInformationJobObject(job, Native.JobObjectExtendedLimitInformation, ref info, Marshal.SizeOf(info)))
             throw new Win32Exception("SetInformationJobObject");
 
@@ -61,7 +67,7 @@ public sealed class WindowsJobSandbox : IProcessSandbox
         var stopwatch = Stopwatch.StartNew();
 
         var outputExceeded = false;
-        var writer = BoundedReader.WriteAndCloseAsync(stdin, request.StandardInput);
+        var writer = stdin is null ? Task.CompletedTask : BoundedReader.WriteAndCloseAsync(stdin, request.StandardInput);
         var outReader = BoundedReader.ReadAsync(stdout, limits.MaxOutputBytes, () =>
         {
             outputExceeded = true;
@@ -84,6 +90,7 @@ public sealed class WindowsJobSandbox : IProcessSandbox
 
         stopwatch.Stop();
         Native.GetExitCodeProcess(processHandle, out var exitCode);
+        double? cpuMs = Native.QueryProcessCycleTime(processHandle, out var cycles) ? cycles / CyclesPerMs.Value : null;
 
         var memoryExceeded = false;
         foreach (var message in DrainMessages(port))
@@ -117,7 +124,8 @@ public sealed class WindowsJobSandbox : IProcessSandbox
             peakKb,
             timedOut || stopwatch.Elapsed.TotalMilliseconds > limits.TimeLimitMs,
             memoryExceeded,
-            outputExceeded);
+            outputExceeded,
+            cpuMs);
     }
 
     private static IEnumerable<uint> DrainMessages(Native.SafeKernelHandle port)
@@ -133,14 +141,28 @@ public sealed class WindowsJobSandbox : IProcessSandbox
         }
     }
 
-    private static (Native.SafeKernelHandle Process, Stream Stdin, Stream Stdout, Stream Stderr) Start(SandboxRequest request, Native.SafeKernelHandle job)
+    private static (Native.SafeKernelHandle Process, Stream? Stdin, Stream Stdout, Stream Stderr) Start(SandboxRequest request, Native.SafeKernelHandle job)
     {
         var commandLine = BuildCommandLine(request.ExecutablePath, request.Arguments);
         var environment = BuildEnvironment(request);
 
         lock (CreateProcessLock)
         {
-            CreatePipe(out var stdinRead, out var stdinWrite, childEnd: 0);
+            SafeFileHandle stdinRead;
+            SafeFileHandle? stdinWrite = null;
+            if (request.StandardInputFile is { } inputFile)
+            {
+                // Dosya yalnızca okunur açılır; tutamaç yalnızca çocuğa geçsin diye kalıtılabilir yapılır.
+                stdinRead = File.OpenHandle(inputFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+                if (!Native.SetHandleInformation(stdinRead, Native.HANDLE_FLAG_INHERIT, Native.HANDLE_FLAG_INHERIT))
+                    throw new Win32Exception("SetHandleInformation(stdin)");
+            }
+            else
+            {
+                CreatePipe(out stdinRead, out var pipeWrite, childEnd: 0);
+                stdinWrite = pipeWrite;
+            }
+
             CreatePipe(out var stdoutRead, out var stdoutWrite, childEnd: 1);
             CreatePipe(out var stderrRead, out var stderrWrite, childEnd: 1);
 
@@ -187,7 +209,7 @@ public sealed class WindowsJobSandbox : IProcessSandbox
 
                 Native.ResumeThread(thread);
                 return (process,
-                    new FileStream(stdinWrite, FileAccess.Write, 1, isAsync: false),
+                    stdinWrite is null ? null : new FileStream(stdinWrite, FileAccess.Write, 1, isAsync: false),
                     new FileStream(stdoutRead, FileAccess.Read, 1, isAsync: false),
                     new FileStream(stderrRead, FileAccess.Read, 1, isAsync: false));
             }
@@ -210,11 +232,69 @@ public sealed class WindowsJobSandbox : IProcessSandbox
         }
     }
 
+    private const int PipeBufferBytes = 1024 * 1024;
+
+    /// <summary>
+    /// En yüksek verimlilik sınıfındaki (en hızlı) çekirdeklerin işlemci maskesi, işlemci grubu 0 için.
+    /// Tüm çekirdekler aynı türdeyse (karma olmayan işlemci) boştur: kısıtlamaya gerek yoktur.
+    /// </summary>
+    private static readonly Lazy<UIntPtr?> PerformanceCoreMask = new(() =>
+    {
+        try
+        {
+            var length = 0u;
+            Native.GetLogicalProcessorInformationEx(Native.RelationProcessorCore, IntPtr.Zero, ref length);
+            var buffer = Marshal.AllocHGlobal((int)length);
+            try
+            {
+                if (!Native.GetLogicalProcessorInformationEx(Native.RelationProcessorCore, buffer, ref length)) return null;
+                var cores = new List<(byte Class, ulong Mask)>();
+                for (var offset = 0; offset < length;)
+                {
+                    var entry = buffer + offset;
+                    var size = Marshal.ReadInt32(entry, 4);
+                    // PROCESSOR_RELATIONSHIP: Flags(8) EfficiencyClass(9) ... GroupCount(30) GroupMask[0](32: Mask, 40: Group)
+                    var efficiencyClass = Marshal.ReadByte(entry, 9);
+                    var group = (ushort)Marshal.ReadInt16(entry, 40);
+                    if (group == 0) cores.Add((efficiencyClass, (ulong)Marshal.ReadInt64(entry, 32)));
+                    offset += size;
+                }
+
+                if (cores.Count == 0 || cores.All(c => c.Class == cores[0].Class)) return null;
+                var best = cores.Max(c => c.Class);
+                var mask = cores.Where(c => c.Class == best).Aggregate(0UL, (m, c) => m | c.Mask);
+                return mask == 0 ? null : (UIntPtr)mask;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+        catch (Exception e) when (e is EntryPointNotFoundException or OutOfMemoryException)
+        {
+            return null;
+        }
+    });
+
+    /// <summary>
+    /// Döngü sayacının hızı (sabit hızlı TSC). Bir kez, bu iş parçacığı 50 ms meşgul edilip Stopwatch ile karşılaştırılarak bulunur.
+    /// </summary>
+    private static readonly Lazy<double> CyclesPerMs = new(() =>
+    {
+        var thread = Native.GetCurrentThread();
+        Native.QueryThreadCycleTime(thread, out var start);
+        var watch = Stopwatch.StartNew();
+        while (watch.Elapsed.TotalMilliseconds < 50) { }
+        Native.QueryThreadCycleTime(thread, out var end);
+        return Math.Max(1, (end - start) / watch.Elapsed.TotalMilliseconds);
+    });
+
     /// <param name="childEnd">0: çocuk okur (stdin), 1: çocuk yazar (stdout/stderr).</param>
     private static void CreatePipe(out SafeFileHandle read, out SafeFileHandle write, int childEnd)
     {
         var attributes = new Native.SECURITY_ATTRIBUTES { nLength = Marshal.SizeOf<Native.SECURITY_ATTRIBUTES>(), bInheritHandle = true };
-        if (!Native.CreatePipe(out read, out write, ref attributes, 0)) throw new Win32Exception("CreatePipe");
+        // Varsayılan boru tamponu birkaç KB'tır: büyük girdi binlerce küçük parçada aktarılır, süre ölçümü gürültülenir (F5 kalibrasyonu).
+        if (!Native.CreatePipe(out read, out write, ref attributes, PipeBufferBytes)) throw new Win32Exception("CreatePipe");
         var parentEnd = childEnd == 0 ? write : read;
         Native.SetHandleInformation(parentEnd, Native.HANDLE_FLAG_INHERIT, 0);
     }
@@ -290,7 +370,7 @@ public sealed class WindowsJobSandbox : IProcessSandbox
         public const uint SEM_FAILCRITICALERRORS = 0x0001, SEM_NOGPFAULTERRORBOX = 0x0002, SEM_NOOPENFILEERRORBOX = 0x8000;
         public const uint JOB_OBJECT_LIMIT_PROCESS_TIME = 0x2, JOB_OBJECT_LIMIT_ACTIVE_PROCESS = 0x8,
             JOB_OBJECT_LIMIT_PROCESS_MEMORY = 0x100, JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION = 0x400,
-            JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;
+            JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000, JOB_OBJECT_LIMIT_AFFINITY = 0x10;
         public const int JobObjectAssociateCompletionPortInformation = 7, JobObjectExtendedLimitInformation = 9;
         public const uint JOB_OBJECT_MSG_END_OF_PROCESS_TIME = 2, JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO = 4,
             JOB_OBJECT_MSG_PROCESS_MEMORY_LIMIT = 9;
@@ -403,6 +483,20 @@ public sealed class WindowsJobSandbox : IProcessSandbox
 
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern bool GetQueuedCompletionStatus(SafeKernelHandle port, out uint bytes, out UIntPtr key, out IntPtr overlapped, uint milliseconds);
+
+        public const int RelationProcessorCore = 0;
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool GetLogicalProcessorInformationEx(int relationship, IntPtr buffer, ref uint length);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool QueryProcessCycleTime(SafeKernelHandle process, out ulong cycleTime);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool QueryThreadCycleTime(IntPtr thread, out ulong cycleTime);
+
+        [DllImport("kernel32.dll")]
+        public static extern IntPtr GetCurrentThread();
 
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern bool CreatePipe(out SafeFileHandle read, out SafeFileHandle write, ref SECURITY_ATTRIBUTES attributes, int size);

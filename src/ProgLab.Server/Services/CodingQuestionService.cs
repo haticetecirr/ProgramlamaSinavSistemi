@@ -112,7 +112,8 @@ public sealed class CodingQuestionService(AppDbContext db, CodingValidationServi
 
         var tests = question.TestCases.OrderBy(t => t.OrderNo)
             .Select(t => new ValidationTestCase(t.OrderNo, t.InputData, t.ExpectedOutput, t.IsHidden)).ToList();
-        return await validation.ValidateAsync(solutionCode, tests, spec.TimeLimitMs, spec.MemoryLimitKb, ct);
+        return await validation.ValidateAsync(solutionCode, tests, new ValidationSpec(spec.TimeLimitMs, spec.MemoryLimitKb, spec.InputFormat,
+            spec.ExpectedTimeComplexity, spec.ExpectedSpaceComplexity), ct);
     }
 
     private async Task<Question> LoadEditableAsync(int questionId, CancellationToken ct)

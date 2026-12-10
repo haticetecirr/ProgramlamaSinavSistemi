@@ -208,3 +208,73 @@ Tüm çözüm: 0 hata, 0 uyarı. 591/591 test geçti (vize ve F1 dahil 516, Runn
 - **Puan şimdilik yalnızca testlerden geliyor.** Karmaşıklık ölçümü F5'te, nihai puanlama F6'da gelecek.
 - **Dışarıdan yapıştırma engeli** (tasarımda isteğe bağlı) yapılmadı.
 - **Linux/macOS hâlâ denenmedi.**
+
+## F5 — Karmaşıklık ölçümü (2026-12-10)
+
+Program giderek büyüyen girdilerle (n = 16, 32, 64 …) çalıştırılır. Sürenin ve belleğin nasıl büyüdüğüne bakılarak O(1), O(log n), O(n), O(n log n), O(n²), O(n³) veya O(2ⁿ) tahmin edilir. Sonuç kesin Big-O değil, ölçüme dayalı bir tahmindir; her gösterildiği yerde "Karmaşıklık ölçüme dayalı tahmindir." notu yazar.
+
+**Runner (`src/ProgLab.Runner/Complexity`):**
+
+- `InputGenerator`: sorudaki şablona göre girdi üretir. Aynı n her zaman aynı tohumla aynı girdiyi verir.
+- `BenchmarkRunner`: n'i ikişer katlayarak ölçer. Şu durumlarda durur: 5 sn bütçe dolar, bir çalışma süre sınırını aşar ya da hata verir, n 2²⁴'e ulaşır, girdi 16 MB'ı aşar.
+- `ComplexityEstimator`: zaman ve bellek için ayrı tahmin yapar.
+
+**Kalibrasyon:** Tasarımdaki yöntem ilk denemede örnek programları doğru sınıflayamadı. Gerçek C programlarıyla (doğrusal arama, kabarcık sıralaması, birleştirme sıralaması, formülle hesap, gürültülü program) ölçüm yapılarak şunlar değiştirildi:
+
+| Değişiklik | Neden |
+|---|---|
+| Ölçüm programı yalnızca işlemcinin hızlı (performans) çekirdeklerinde çalışır | Laboratuvar bilgisayarı (i7-13650HX) karma çekirdekli; aynı program yavaş çekirdeğe düşünce ~2 kat uzun sürüyordu |
+| Süre olarak işlemci döngü sayacı kullanılır (duvar saati değil) | Bilgisayardaki başka işler ve bekleme süreyi şişiriyordu |
+| Girdi programa boru yerine dosyadan verilir; boru tamponu 1 MB'a çıkarıldı | Borudan aktarım süresi her seferinde farklıydı |
+| Her n için tekrarların **medyanı yerine en küçüğü** alınır (bellek için medyan kalır) | Gürültü süreyi yalnızca uzatır; en kısa süre gerçeğe en yakın olandır |
+| Hızlı çalışmalarda (< 60 ms) 5 tekrar, çok yavaşlarda (≥ 400 ms) tek tekrar; ilk n'den önce 2 ısınma çalışması | Az tekrar gürültülü, çok tekrar bütçeyi bitiriyordu |
+| Model yalnızca "büyüme bölgesine" (süre başlangıç süresinin 2 katını geçtikten sonra) uydurulur | Küçük n'lerde süre yalnızca programın açılma süresidir, şekil hakkında bilgi taşımaz |
+| Büyüme derecesi (n, n², n³) en büyük 5 noktanın log-log eğiminden okunur (Theil–Sen: tek bir sapan ölçüm sonucu bozamaz) | Kabarcık sıralamasında dizi önbelleğe sığmayı bırakınca süre bir adımda 9 kat artıyor ve O(n³) gibi görünüyordu |
+| O(n) ile O(n log n), "n başına süre n büyüdükçe artıyor mu?" sorusuyla ayrılır (eşik: katlama başına %4) | İkisinin eğimi neredeyse aynıdır |
+| R² ≥ 0,90 şartı O(n log n) ve altı için aranır; O(n²) ve üstünde R² yalnızca raporlanır | Önbellek etkisi eğrinin biçimini bozuyor ama derece eğimden net okunuyor |
+| Bellek: değişim 24 KB'tan azsa O(1) (tasarımda 64 KB) | Sabit bellekli programlar en çok 1 sayfa (4 KB) oynuyordu; 16 bin elemanlı dizi (64 KB) ise O(1) sayılıyordu |
+| Büyüme bölgesinde en az 3 nokta (tüm ölçümde en az 5 nokta kuralı aynen geçerli) | O(n³) program her adımda 8 kat yavaşlar; bütçeye ancak 3 adım sığar |
+| n büyürken süre belirgin biçimde düşerse "Belirlenemedi" | Gürültülü programı yakalar |
+
+**Tasarımdan küçük sapma:** `NString` şablonunda girdi yalnızca harf dizisi değil, önce `n`, sonra dizi olarak verilir. Diğer şablonlarla aynı biçimde olsun ve öğrenci uzunluğu okuyabilsin diye böyle yapıldı.
+
+**Sunucu:**
+
+- Deneme veya resmi çalıştırmada en az bir test geçtiyse testlerden sonra karmaşıklık ölçülür. Hiç test geçmeyen kod ölçülmez; hatalı çıktı veren programın karmaşıklığı anlamlı değildir.
+- Ölçüm `ConcurrencyGate` ile tek başına yapılır. Bu sırada başka derleme veya test çalışmaz, böylece süreler bozulmaz. Bunun bir bedeli var: bir çalıştırma ölçümle birlikte birkaç saniye (en çok ~5 sn + ısınma) daha uzun sürer ve kuyruk buna göre yavaşlar.
+- Ölçüm girdileri soru başına bir kez üretilip `benchmark_inputs` tablosuna yazılır; aynı sorudaki herkes aynı girdilerle ölçülür. Ham ölçümler `complexity_measurements`'a (bellek taban çıkarılmış olarak), sonuç `complexity_results`'a yazılır.
+- Uyum: ölçülen sınıf beklenenle aynı veya daha iyiyse `time_matches`/`space_matches` = evet. Beklenenden kötüyse hayır. "Belirlenemedi" ise boş kalır; karar F6'da eğitmene bırakılacak.
+- Aynı soruda aynı kod (aynı SHA-256 özeti) daha önce ölçüldüyse yeniden ölçülmez, sonuç kopyalanır. Öğrencinin son denemesi ile teslimdeki resmi çalıştırma çoğu zaman aynı kod olduğu için teslimde ölçüm beklenmez.
+- Öğrenciye yalnızca tahmin edilen sınıflar gider. Beklenen karmaşıklık ve uyum bilgisi gitmez, ipucu olmasın diye.
+- Eğitmen için `GET /api/code-runs/{id}`: tahmin, R², beklenenle uyum ve ham ölçümler. Grafikler raporlama aşamasında gelecek.
+- "Doğrula" (eğitmen): örnek çözüm en az bir testi geçerse ölçülür ve beklenen karmaşıklıkla karşılaştırılır. Sonuçta gerekçe ("Program çok hızlı…" gibi) ve ölçümün neden durduğu da gösterilir.
+- **Puanlama değişmedi:** puanın tamamı hâlâ testlerden gelir. Karmaşıklık payları ve "Belirlenemedi" kararı F6'da gelecek.
+
+**Ekranlar:**
+
+- Öğrenci editöründe testlerin altında "Tahmini karmaşıklık — zaman: O(n), bellek: O(1)" satırı ve not çıkar. Ölçülmediyse nedeni yazar.
+- Eğitmenin soru formunda "Doğrula" sonucuna "Zaman: O(n) ✓ beklenen O(n) ile uyumlu (R² 0,99)" biçiminde satırlar eklendi.
+
+**Doğrulama:** 0 hata, 0 uyarı. 665 test geçti (sunucu 561, Runner 104); 1 test elle çalıştırılan kalibrasyon testidir ve atlandı. Yeni paket eklenmedi.
+
+- FT-11 (doğrusal arama): zaman O(n), bellek O(1).
+- FT-12 (kabarcık sıralaması): zaman O(n²).
+- FT-13 (birleştirme sıralaması): bellek O(n). Zaman denemelerin bir kısmında O(n log n), bir kısmında O(n) çıktı (aşağıya bakın). Test, tasarımdaki eşleşme kuralını doğrular: sonuç beklenen O(n log n)'den kötü değil.
+- FT-14 (gürültülü program): "Belirlenemedi".
+- Formülle hesaplayan program O(1) çıktı.
+- Süre ölçümü bilgisayarın o anki yüküne bağlı olduğu için bu testler beklenen sonucu görene kadar en fazla 3 kez ölçer ve her denemeyi günlüğe yazar. Ayrıca tahmin edici, gürültüsüz yapay verilerle ayrıca test edildi; O(n log n) dahil tüm sınıflar doğru çıktı.
+- Sunucu testleri:
+  - Ölçüm denemede yapıldı ve girdiler soruya kaydedildi.
+  - Öğrencinin ham yanıtında uyum ve beklenen karmaşıklık bilgisi yoktu.
+  - Aynı kod ikinci öğrencide yeniden ölçülmedi, sonuç kopyalandı.
+  - Test geçmeyen kod ölçülmedi.
+  - "Doğrula", O(1) beklenen soruda O(n) çözümü uyumlu saymadı.
+
+**Açık kalanlar:**
+
+- **O(n) ile O(n log n) ayrımı güvenilir değil.** Ölçülen aralıkta aradaki fark katlama başına yalnızca ~%5, ölçüm gürültüsü de bu kadar. Eşik, öğrenciyi haksız yere cezalandırmamak için O(n) yönünde tutuldu: son ayarla yapılan 10 doğrusal arama ölçümünün 2'si yine de O(n log n) çıktı (FT-11 testi bu yüzden yeniden ölçmek zorunda kalabiliyor). Bu yüzden F6'daki eğitmen kararı önemli.
+- Ölçüm yalnızca bu bilgisayarda kalibre edildi. Laboratuvar bilgisayarlarında bir kez denenmeli; elle çalıştırılan `ComplexityCalibrationTests` bunun için duruyor.
+- O(log n) ve O(2ⁿ) gerçek programla denenmedi. O(2ⁿ) bir program n = 32'de zaman sınırını aştığı için genellikle "Belirlenemedi" çıkar.
+- Belirlenemedi gerekçesi yalnızca "Doğrula"da gösteriliyor; veritabanında saklanmıyor.
+- **Ekranlar göz ile denetlenmedi.**
+- **Linux/macOS hâlâ denenmedi.** Linux'ta işlemci süresi ve çekirdek seçimi yok, duvar saati kullanılır.
