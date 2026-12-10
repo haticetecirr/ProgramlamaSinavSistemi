@@ -36,3 +36,50 @@ Vize `v1.0-vize` etiketindedir. Final, `final` dalında aşama aşama ilerler. H
 
 - Gerçek `proglab` veritabanına migration uygulanmadı. Sunucu bu daldan ilk kez başlatıldığında migration'ları kendisi uygular. Yedek hazırdır.
 - Runner, değerlendirme ve ekranlar sonraki aşamaların işidir.
+
+## F2 — Runner çekirdeği (2026-12-10)
+
+**Yapılanlar** (Tasarım Bölüm 15): Yeni `ProgLab.Runner` sınıf kütüphanesi. Veritabanını bilmez, yalnızca Shared'a bağlıdır.
+
+- `Compilation/SourceScanner`: Yorumlar ve dizgeler ayıklandıktan sonra yasaklı kullanımları satır numarasıyla bulur:
+  - komut ve süreç çağrıları: `system`, `popen`, `fork`, `exec*`, `CreateProcess`
+  - ağ çağrıları: `socket`
+  - dosya sistemini değiştiren çağrılar: `remove`, `rename`
+  - yazma kipinde `fopen`
+  - yasaklı başlıklar: `windows.h`, `winsock2.h`, `sys/socket.h`
+- `Compilation/GccCompiler`: Sabit bayraklarla derler (`gcc -std=c11 -O2 -Wall main.c -o prog -lm`). gcc de sandbox içinde çalışır: 10 sn ve 1 GB sınırı.
+- `Compilation/DiagnosticParser`: gcc çıktısından satır, sütun, hata/uyarı ve mesajı çıkarır. Bağlayıcı hataları satırsız gelir. Çalışma klasörünün tam yolu öğrenciye gösterilmez.
+- `Execution/WindowsJobSandbox` (Windows Job Object):
+  - Süreç askıda başlatılır, job'a alınır, sonra devam ettirilir.
+  - Uygulanan sınırlar: bellek, CPU süresi, tek süreç (alt süreç açılamaz) ve duvar saati.
+  - Job kapanınca her şey ölür; çökme penceresi açılmaz.
+  - Çocuk sürece yalnızca 3 boru ucu geçer.
+  - Sunucunun ortam değişkenleri (bağlantı dizesi gibi) programa geçmez.
+- `Execution/PosixRlimitSandbox` (Linux/macOS):
+  - `ulimit` ile bellek, CPU, süreç ve dosya boyutu sınırları uygulanır.
+  - Bellek 10 ms'de bir izlenir ve sınırı aşan süreç sonlandırılır.
+  - Ortam değişkenleri temizlenir.
+- `Testing/TestCaseRunner` + `OutputComparer`:
+  - Sonuçlar OK/WA/TLE/MLE/RE olarak sınıflanır.
+  - Karşılaştırma boşluk toleranslıdır.
+  - stdout 1 MB ile sınırlıdır; aşılırsa sonuç RE olur.
+- `Sandbox/WorkDirectory`: Her çalıştırma için geçici bir klasör açılır ve iş bitince silinir.
+- `Sandbox/ConcurrencyGate`: En fazla max(1, çekirdek − 2) iş paralel çalışır. Ölçümler tek tek çalışır ve başka hiçbir işle aynı anda çalışmaz.
+
+**Doğrulama (Windows 11, MinGW gcc 6.3.0):** `ProgLab.Runner.Tests` 75/75 geçti ve üç kez üst üste çalıştırıldı.
+
+| Test | Sonuç |
+| --- | --- |
+| FT-01 `system()` | Derlenmeden reddedildi, satır numarası gösterildi |
+| FT-02 sözdizimi hatası | Satır 3, sütun 13 doğru bulundu |
+| FT-03 sonsuz döngü | TLE; süreç öldü (çalışma klasörü silinebildi) |
+| FT-04 1 GB bellek | MLE |
+| Ek denemeler | 64 MB kullanım doğru ölçüldü. Sıfıra bölme, NULL yazma, `exit(3)` ve yığın taşması RE oldu, takılma olmadı. Çıktı seli RE oldu. Tarama atlansa bile `system()` alt süreç açamadı. Sunucunun gizli ortam değişkeni programa görünmedi. 300 bin sayılık girdi kilitlenmeden işlendi. 8 paralel çalıştırma birbirini etkilemedi. |
+
+Tüm çözüm: 0 hata, 0 uyarı. 591/591 test geçti (vize ve F1 dahil 516, Runner 75).
+
+**Açık kalanlar:**
+
+- **Linux ve macOS denenmedi.** Bu bilgisayarda gerçek Linux/macOS yok. WSL'de gcc var ama .NET kurulu değil. `PosixRlimitSandbox` yazıldı ve derleniyor, fakat çalışırken görülmedi. F2'nin "üç platformda çalışır" ölçütü bu yüzden şimdilik yalnızca Windows için karşılandı.
+- **gcc sürümü:** Bu bilgisayardaki gcc eski MinGW.org 6.3.0 (32 bit). Tasarım MinGW-w64 öneriyor. Kurulum belgesine eklenmeli; yol `RunnerOptions.GccPath` ile ayarlanır.
+- **Sunucuya bağlama F4'te yapılacak:** Runner henüz sunucuya bağlanmadı. `CodeRunQueue`, `CodeEvaluationService` ve `appsettings.json` içindeki `Runner` bölümü F4'ün işidir.

@@ -2,7 +2,7 @@
 
 Yerel ağda çalışan masaüstü sınav platformu. C#, .NET 10, Avalonia UI, ASP.NET Core ve PostgreSQL ile geliştirilir.
 
-Şu anki durum: **Final — F1 (veritabanı genişletmesi)**. Vize `v1.0-vize` etiketindedir ve tüm vize özellikleri çalışır; final ilerleyişi [final durumu](docs/final-durumu.md) belgesindedir. Gerçek laboratuvar denemesi için [deneme listesine](docs/laboratuvar-deneme-listesi.md) bakın.
+Şu anki durum: **Final — F2 (Runner çekirdeği: derleme ve sandbox)**. Vize `v1.0-vize` etiketindedir ve tüm vize özellikleri çalışır; final ilerleyişi [final durumu](docs/final-durumu.md) belgesindedir. Gerçek laboratuvar denemesi için [deneme listesine](docs/laboratuvar-deneme-listesi.md) bakın.
 
 ## Projeler
 
@@ -13,7 +13,9 @@ Yerel ağda çalışan masaüstü sınav platformu. C#, .NET 10, Avalonia UI, AS
 | `src/ProgLab.Client.Core` | İki masaüstü uygulamasının ortak API iletişimi |
 | `src/ProgLab.InstructorApp` | Eğitmen masaüstü uygulaması (Avalonia) |
 | `src/ProgLab.StudentApp` | Öğrenci masaüstü uygulaması (Avalonia) |
+| `src/ProgLab.Runner` | [Final] C kodunu tarar, gcc ile derler, süre/bellek sınırlı ortamda çalıştırır |
 | `tests/ProgLab.Server.Tests` | xUnit testleri |
+| `tests/ProgLab.Runner.Tests` | [Final] Runner testleri (gerçek gcc ile; gcc yoksa bu testler atlanır) |
 | `tests/ProgLab.LoadTest` | 60 sanal öğrenciyle yük testi (VT-37) |
 
 ## Kurulum
@@ -85,6 +87,8 @@ dotnet build
 ```bash
 dotnet test
 ```
+
+Runner testleri gcc'yi önce `PROGLAB_GCC` ortam değişkeninde, sonra `PATH`'te, sonra `C:\msys64\ucrt64\bin`, `C:\msys64\mingw64\bin` ve `C:\MinGW\bin` klasörlerinde arar. Bulunamazsa gerçek derleme testleri "atlandı" olarak görünür.
 
 ```bash
 dotnet run --project src/ProgLab.Server
