@@ -2,7 +2,7 @@
 
 Yerel ağda çalışan masaüstü sınav platformu. C#, .NET 10, Avalonia UI, ASP.NET Core ve PostgreSQL ile geliştirilir.
 
-Şu anki durum: **Final — F5 (zaman ve bellek karmaşıklığı ölçümü)**. Vize `v1.0-vize` etiketindedir ve tüm vize özellikleri çalışır; final ilerleyişi [final durumu](docs/final-durumu.md) belgesindedir. Gerçek laboratuvar denemesi için [deneme listesine](docs/laboratuvar-deneme-listesi.md) bakın.
+Şu anki durum: **Final — F6 (kod sorusu puanlama: test + karmaşıklık payları)**. Vize `v1.0-vize` etiketindedir ve tüm vize özellikleri çalışır; final ilerleyişi [final durumu](docs/final-durumu.md) belgesindedir. Gerçek laboratuvar denemesi için [deneme listesine](docs/laboratuvar-deneme-listesi.md) bakın.
 
 ## Projeler
 

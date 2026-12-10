@@ -18,17 +18,7 @@ public static class CodeRunTexts
     /// <summary>[F5] Tasarım 16.1: karmaşıklık her gösterildiği yerde bu notla birlikte gösterilir.</summary>
     public const string ComplexityNote = "Karmaşıklık ölçüme dayalı tahmindir.";
 
-    public static string ComplexityLabel(ComplexityClass value) => value switch
-    {
-        ComplexityClass.Constant => "O(1)",
-        ComplexityClass.Logarithmic => "O(log n)",
-        ComplexityClass.Linear => "O(n)",
-        ComplexityClass.Linearithmic => "O(n log n)",
-        ComplexityClass.Quadratic => "O(n²)",
-        ComplexityClass.Cubic => "O(n³)",
-        ComplexityClass.Exponential => "O(2ⁿ)",
-        _ => value.ToString()
-    };
+    public static string ComplexityLabel(ComplexityClass value) => value.ToBigO();
 
     /// <summary>Tahmin edilen sınıf veya "Belirlenemedi".</summary>
     public static string ComplexityEstimate(ComplexityStatus status, ComplexityClass? value) =>

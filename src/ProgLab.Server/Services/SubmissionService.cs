@@ -197,7 +197,8 @@ public sealed class SubmissionService(AppDbContext db, ExamNotifier notifier, Ac
                 updated_at = EXCLUDED.updated_at,
                 score = CASE WHEN {AnswerChanged} THEN NULL ELSE answers.score END,
                 graded_by = CASE WHEN {AnswerChanged} THEN NULL ELSE answers.graded_by END,
-                graded_note = CASE WHEN {AnswerChanged} THEN NULL ELSE answers.graded_note END
+                graded_note = CASE WHEN {AnswerChanged} THEN NULL ELSE answers.graded_note END,
+                is_provisional = CASE WHEN {AnswerChanged} THEN FALSE ELSE answers.is_provisional END
             """,
             [
                 new NpgsqlParameter("sid", submission.Id),

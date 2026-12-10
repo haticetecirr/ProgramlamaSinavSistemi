@@ -27,7 +27,9 @@ public sealed record ResultRow(ExamResultRowDto Result, int TotalQuestions)
 
     public string CorrectText => Result.CorrectCount is { } correct ? $"{correct}/{TotalQuestions}" : "—";
 
-    public string ScoreText => Result.TotalScore?.ToString("0.##") ?? "—";
+    public string ScoreText => Result.TotalScore is { } score
+        ? Result.IsProvisional ? $"{score:0.##} (geçici)" : score.ToString("0.##")
+        : "—";
 }
 
 public enum ResultSort

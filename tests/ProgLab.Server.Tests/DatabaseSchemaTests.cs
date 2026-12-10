@@ -33,7 +33,7 @@ public sealed class DatabaseSchemaTests(MigratedDatabaseFixture fixture) : IClas
             $"graded_at:{Ts}?", "client_ip:inet?"],
         ["answers"] = ["id:bigint", "submission_id:bigint", "exam_question_id:int", "selected_option_id:int?",
             "text_answer:varchar(2000)?", "score:numeric(6,2)?", "graded_by:smallint?", "graded_note:varchar(300)?", $"updated_at:{Ts}",
-            "code_text:text?"],
+            "code_text:text?", "is_provisional:boolean"],
         ["activity_logs"] = ["id:bigint", $"occurred_at:{Ts}", "event_type:varchar(40)", "user_id:int?", "exam_id:int?",
             "submission_id:bigint?", "ip:inet?", "details:jsonb?"],
 

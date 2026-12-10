@@ -226,6 +226,10 @@ public sealed class ApiClient(HttpClient http, TokenStore? tokens = null)
     public Task<OverrideScoreResponse> OverrideScoreAsync(long answerId, OverrideScoreRequest request, CancellationToken ct = default) =>
         SendAsync<OverrideScoreResponse>(HttpMethod.Put, $"api/answers/{answerId}/score", request, ct);
 
+    /// <summary>[F6] Resmi değerlendirmenin karmaşıklığı için eğitmen kararı.</summary>
+    public Task<ComplexityDecisionResponse> DecideComplexityAsync(long codeRunId, ComplexityDecisionRequest request, CancellationToken ct = default) =>
+        SendAsync<ComplexityDecisionResponse>(HttpMethod.Put, $"api/code-runs/{codeRunId}/complexity-decision", request, ct);
+
     public Task<ExamResultsDto> GetExamResultsAsync(int examId, CancellationToken ct = default) =>
         SendAsync<ExamResultsDto>(HttpMethod.Get, $"api/exams/{examId}/results", null, ct);
 

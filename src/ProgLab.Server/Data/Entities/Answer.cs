@@ -21,6 +21,12 @@ public class Answer
     public decimal? Score { get; set; }
     public GradedBy? GradedBy { get; set; }
     public string? GradedNote { get; set; }
+
+    /// <summary>
+    /// [F6] Puan geçici mi? Kod sorusunda resmi değerlendirme henüz bitmediyse ya da karmaşıklık "Belirlenemedi"
+    /// çıkıp eğitmen karar vermediyse puan geçicidir; karar verilince yeniden puanlanır ve kesinleşir.
+    /// </summary>
+    public bool IsProvisional { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
     public Submission? Submission { get; set; }

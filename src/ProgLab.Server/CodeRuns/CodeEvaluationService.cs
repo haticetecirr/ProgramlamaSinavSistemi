@@ -266,7 +266,7 @@ public sealed class CodeEvaluationService(
 
     /// <summary>
     /// Ölçüm sonucunu çalıştırmaya ekler. Aynı soruda aynı kodun sonucu varsa (ör. deneme → resmi teslim) yeniden kullanılır.
-    /// Ölçüm hata verirse çalıştırma yine tamamlanır; yalnızca karmaşıklık sonucu olmaz (puan testlerden gelir).
+    /// Ölçüm hata verirse çalıştırma yine tamamlanır; karmaşıklık "Belirlenemedi" olur ve eğitmen kararına kalır.
     /// </summary>
     private async Task AddComplexityAsync(CodeRun run, Question question, string executablePath, string workDirectory, CancellationToken ct)
     {
@@ -316,10 +316,20 @@ public sealed class CodeEvaluationService(
         catch (Exception e) when (e is not OperationCanceledException)
         {
             logger.LogError(e, "Karmaşıklık ölçümü başarısız (çalıştırma {RunId})", run.Id);
-            return;
+            outcome = null;
         }
 
-        if (outcome is null) return;
+        // [F6] Ölçülemediyse sonuç "Belirlenemedi" olarak yazılır: eğitmen karar verebilsin, puan geçici kalsın.
+        if (outcome is null)
+        {
+            run.Measurements.Clear();
+            run.ComplexityResult = new ComplexityResult
+            {
+                TimeStatus = ComplexityStatus.Undetermined,
+                SpaceStatus = ComplexityStatus.Undetermined
+            };
+            return;
+        }
 
         var baseline = outcome.Benchmark.BaselineMemoryKb ?? 0;
         run.Measurements.AddRange(outcome.Benchmark.Samples

@@ -187,7 +187,8 @@ public sealed class CodeRunApiTests(MigratedDatabaseFixture fixture) : IClassFix
         var scores = await WaitForScoresAsync(examId, 4);
 
         Assert.Equal(10m, scores[full.SubmissionId]);
-        Assert.Equal(5m, scores[partial.SubmissionId]);  // 10 × (1 + 1) / (1 + 1 + 2): gizli test (ağırlık 2) geçmedi
+        // [F6] 10 × (70 × 2/4 + 15 + 15) / 100: gizli test (ağırlık 2) geçmedi; karmaşıklık (O(1)) beklenenle uyumlu.
+        Assert.Equal(6.5m, scores[partial.SubmissionId]);
         Assert.Equal(0m, scores[empty.SubmissionId]);
         Assert.Equal(10m, scores[submitted.SubmissionId]);
 

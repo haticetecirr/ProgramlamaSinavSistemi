@@ -96,6 +96,9 @@ public static class ErrorCodes
     public const string RunLimit = "RUN_LIMIT";
     public const string RunInProgress = "RUN_IN_PROGRESS";
     public const string CodeRunNotFound = "CODE_RUN_NOT_FOUND";
+
+    /// <summary>[F6] Karmaşıklık kararı ölçülmemiş (hiç test geçmemiş) veya resmi olmayan bir çalıştırma için istendi.</summary>
+    public const string ComplexityNotDecidable = "COMPLEXITY_NOT_DECIDABLE";
     public const string InvalidMaxCodeRuns = "INVALID_MAX_CODE_RUNS";
 
     // Dokümanın hata tablosunda karşılığı olmayan durum için Aşama 8'de eklendi

@@ -71,6 +71,7 @@ public sealed class AnswerConfiguration : IEntityTypeConfiguration<Answer>
         b.Property(x => x.TextAnswer).HasMaxLength(2000);
         b.Property(x => x.Score).HasPrecision(6, 2);
         b.Property(x => x.GradedNote).HasMaxLength(300);
+        b.Property(x => x.IsProvisional).HasDefaultValue(false);
 
         // Otomatik kayıt bu indeks üzerinden ON CONFLICT ile upsert yapar.
         b.HasIndex(x => new { x.SubmissionId, x.ExamQuestionId }).IsUnique();

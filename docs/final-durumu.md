@@ -278,3 +278,46 @@ Program giderek büyüyen girdilerle (n = 16, 32, 64 …) çalıştırılır. S�
 - Belirlenemedi gerekçesi yalnızca "Doğrula"da gösteriliyor; veritabanında saklanmıyor.
 - **Ekranlar göz ile denetlenmedi.**
 - **Linux/macOS hâlâ denenmedi.** Linux'ta işlemci süresi ve çekirdek seçimi yok, duvar saati kullanılır.
+
+## F6 — Kod sorusu puanlama (2026-12-10)
+
+**Kararlar:**
+
+- **K1:** varsayılan dağılım test %70, zaman karmaşıklığı %15, bellek karmaşıklığı %15. Soru formunda "Bu soruya özel" seçilirse sorunun ağırlıkları kullanılır (toplam 100). Varsayılanlar `appsettings.json` içindeki `Runner` bölümünden (`DefaultTestWeightPct` vb.) değiştirilebilir.
+- **K3:** karmaşıklık beklenen veya daha iyiyse pay tam verilir, daha kötüyse 0.
+
+**Formül:** `puan = P × (w_test × t + w_zaman × K_z + w_bellek × K_b) / 100`
+
+- `t` = geçen testlerin ağırlık toplamı / tüm testlerin ağırlık toplamı.
+- `K` = eğitmen kararı varsa o (uyumlu 1, uyumsuz 0), yoksa ölçüm sonucu (uyumlu 1, kötü 0).
+- Hiç test geçmezse karmaşıklık ölçülmez, K = 0 ve puan kesindir.
+- Derlenmeyen veya yasaklı çağrı nedeniyle reddedilen kod 0 puandır.
+
+**Geçici puan:**
+
+- Karmaşıklık "Belirlenemedi" ise ve eğitmen karar vermediyse o pay şimdilik 0 sayılır, puan **geçici** işaretlenir (`answers.is_provisional`, yeni migration `AddProvisionalScore`).
+- Ağırlığı 0 olan pay için "Belirlenemedi" puanı geçici yapmaz.
+- Ölçüm hata verirse sonuç artık "Belirlenemedi" olarak yazılır; böylece eğitmen karar verebilir.
+- Sonuç listesinde puanın yanında "(geçici)" yazar; gönderim ayrıntısında toplamın ve sorunun yanında da.
+- Öğrenci cevabını değiştirirse geçici işareti de puanla birlikte sıfırlanır.
+
+**Eğitmen kararı:** `PUT /api/code-runs/{id}/complexity-decision`, gövde `{ "time": true|false|null, "space": true|false|null }`.
+
+- `null` = karar yok, ölçüm geçerli olur. Karar yalnızca "Belirlenemedi" için değil, ölçümün yanlış sınıfladığı durumlar için de verilebilir (ör. O(n) çözüm O(n log n) ölçüldüyse).
+- Yalnızca cevabın **en son resmi** değerlendirmesi için verilebilir; ölçülmemiş çalıştırmada 409 `COMPLEXITY_NOT_DECIDABLE` döner.
+- Gönderim aynı işlemde, satır kilidiyle yeniden puanlanır; karar `COMPLEXITY_DECIDED` olayıyla eski ve yeni puanla loglanır.
+- Eğitmen uygulaması: gönderim ayrıntısında kod sorusu için geçen test ağırlığı, puan dağılımı, ölçülen/beklenen karmaşıklık ve "Ölçüme göre / Uyumlu say / Uyumsuz say" seçimleriyle "Kararı kaydet" düğmesi var.
+
+**Doğrulama:** 0 hata, 0 uyarı. Son üç tam çalıştırmada 681 test geçti (sunucu 576, Runner 104), 1 elle çalıştırılan kalibrasyon testi atlandı. Yeni paket eklenmedi.
+
+- Puanlayıcı birim testleri (12): varsayılan 70/15/15, FT-15 formülü (70/15/15 → 6,75; 50/25/25 → 6,25; 100/0/0 → 7,5), FT-16 geçici → karar → kesin, eğitmen kararının ölçümden önce gelmesi, ağırlığı 0 olan pay, hiç test geçmeyen kod, bekleyen çalıştırma, derleme hatası.
+- FT-15 uçtan uca (gerçek gcc ve veritabanı): aynı kod (testlerin ağırlıkça yarısı geçiyor, karmaşıklık uyumlu) varsayılan ağırlıklı sınavda 6,5, 50/25/25 sınavda 7,5 aldı.
+- FT-16 uçtan uca: zaman sonucu "Belirlenemedi" yapıldı (ölçüm gürültüsüne bağlı kalmamak için veritabanında), puan 8,5 ve geçici göründü; eğitmen "uyumlu" deyince 10 ve kesin oldu; iki karar da loglandı; öğrenci 403, olmayan çalıştırma 404, ölçülmemiş çalıştırma 409 aldı.
+- FT-10 güncellendi: kısmi çözüm artık 5 değil 6,5 alır (karmaşıklık payları eklendiği için).
+
+**Açık kalanlar:**
+
+- **F5'ten kalan kararsız test:** `CodeComplexityApiTests.Validate_ComparesMeasuredWithExpected` 7 tam çalıştırmanın 2'sinde başarısız oldu, tek başına ve son 3 tam çalıştırmada geçti. F6 kodunu kullanmıyor; olası neden, Runner ölçüm testleriyle aynı anda çalışırken süre ölçümünün bozulması. Hangi satırda takıldığı yakalanamadı.
+- Gerçek "Belirlenemedi" ölçümüyle uçtan uca puanlama denenmedi; test bu durumu veritabanında kurar.
+- Bekleyen kararların sınav genelinde topluca listelendiği bir ekran yok; eğitmen geçici puanlı öğrencileri sonuç listesinden "(geçici)" yazısıyla bulur.
+- **Ekranlar göz ile denetlenmedi.**

@@ -32,8 +32,34 @@
                 <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
                 <TextBlock Text="Öğrencinin cevabı:" Opacity="0.7" Margin="0,4,0,0" />
                 <SelectableTextBlock Text="{Binding AnswerText}" TextWrapping="Wrap" />
-                <TextBlock Text="Doğru cevap:" Opacity="0.7" Margin="0,4,0,0" />
+                <TextBlock Text="{Binding CorrectAnswerLabel}" Opacity="0.7" Margin="0,4,0,0" />
                 <SelectableTextBlock Text="{Binding CorrectAnswer}" TextWrapping="Wrap" />
+                <StackPanel Spacing="2" IsVisible="{Binding IsCoding}" Margin="0,4,0,0">
+                  <TextBlock Text="{Binding CodingBreakdown}" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding TimeText}" TextWrapping="Wrap" IsVisible="{Binding HasComplexity}" />
+                  <TextBlock Text="{Binding SpaceText}" TextWrapping="Wrap" IsVisible="{Binding HasComplexity}" />
+                  <Grid ColumnDefinitions="Auto,160,16,Auto,160,16,Auto" ColumnSpacing="6" Margin="0,4,0,0" IsVisible="{Binding CanDecide}">
+                    <TextBlock Text="Zaman:" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding DecisionOptions}" SelectedItem="{Binding TimeDecision}" HorizontalAlignment="Stretch"
+                              AutomationProperties.Name="Zaman karmaşıklığı kararı">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DecisionOption">
+                          <TextBlock Text="{Binding Label}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Grid.Column="3" Text="Bellek:" VerticalAlignment="Center" />
+                    <ComboBox Grid.Column="4" ItemsSource="{Binding DecisionOptions}" SelectedItem="{Binding SpaceDecision}" HorizontalAlignment="Stretch"
+                              AutomationProperties.Name="Bellek karmaşıklığı kararı">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DecisionOption">
+                          <TextBlock Text="{Binding Label}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Grid.Column="6" Content="Kararı kaydet" Command="{Binding DecideCommand}" AutomationProperties.Name="{Binding DecideName}" />
+                  </Grid>
+                </StackPanel>
                 <TextBlock Text="{Binding NoteText, StringFormat='Not: {0}'}" TextWrapping="Wrap" Opacity="0.8"
                            IsVisible="{Binding NoteText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="2" Margin="0,6,0,0" IsVisible="{Binding CanOverride}">

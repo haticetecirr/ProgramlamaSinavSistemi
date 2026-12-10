@@ -11,7 +11,8 @@ public sealed record ExamResultRowDto(
     SubmissionStatus? Status,
     DateTimeOffset? SubmittedAt,
     int? CorrectCount,
-    decimal? TotalScore);
+    decimal? TotalScore,
+    bool IsProvisional = false);
 
 public sealed record ExamResultsDto(
     int ExamId,
@@ -34,7 +35,25 @@ public sealed record QuestionResultDto(
     decimal? Score,
     GradedBy? GradedBy,
     string? GradedNote,
-    bool CanOverride);
+    bool CanOverride,
+    bool IsProvisional = false,
+    CodingResultDto? Coding = null);
+
+/// <summary>
+/// [F6] Kod sorusunun puan dökümü: son resmi değerlendirme, geçen testler, kullanılan ağırlıklar ve karmaşıklık
+/// (ham ölçümler burada gelmez; <c>GET /api/code-runs/{id}</c> ile alınır).
+/// </summary>
+public sealed record CodingResultDto(
+    long? OfficialRunId,
+    RunStatus? RunStatus,
+    bool? CompiledOk,
+    bool ScanRejected,
+    decimal PassedWeight,
+    decimal TotalWeight,
+    short TestWeightPct,
+    short TimeWeightPct,
+    short SpaceWeightPct,
+    ComplexityResultDto? Complexity);
 
 public sealed record SubmissionDetailDto(
     long SubmissionId,
@@ -46,7 +65,8 @@ public sealed record SubmissionDetailDto(
     DateTimeOffset? SubmittedAt,
     decimal? TotalScore,
     decimal MaxScore,
-    IReadOnlyList<QuestionResultDto> Questions);
+    IReadOnlyList<QuestionResultDto> Questions,
+    bool IsProvisional = false);
 
 /// <summary>Log paneli satırı; saat UTC gelir, istemci yerel saatte gösterir.</summary>
 public sealed record LogEntryDto(

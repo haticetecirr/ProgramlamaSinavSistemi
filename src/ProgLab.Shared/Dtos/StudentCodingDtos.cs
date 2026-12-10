@@ -65,6 +65,14 @@ public sealed record StudentComplexityDto(
     ComplexityStatus SpaceStatus,
     ComplexityClass? SpaceClass);
 
+/// <summary>
+/// [F6] Eğitmenin karmaşıklık kararı: true = uyumlu say, false = uyumsuz say, null = kararı kaldır (ölçüm geçerli olur).
+/// </summary>
+public sealed record ComplexityDecisionRequest(bool? Time, bool? Space);
+
+/// <summary>[F6] Karardan sonra sorunun yeni puanı ve gönderimin toplamı.</summary>
+public sealed record ComplexityDecisionResponse(decimal? AnswerScore, bool IsProvisional, decimal? TotalScore);
+
 /// <summary>[F5] Ham ölçüm (eğitmen raporu ve grafikler için). Bellek, taban bellek çıkarılmış değerdir.</summary>
 public sealed record ComplexityMeasurementDto(int N, short RepeatNo, decimal? ExecTimeMs, int? PeakMemoryKb, bool TimedOut);
 

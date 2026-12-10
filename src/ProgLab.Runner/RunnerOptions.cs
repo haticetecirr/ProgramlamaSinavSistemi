@@ -23,7 +23,7 @@ public sealed class RunnerOptions
     /// <summary>[F5] Karmaşıklık ölçümünün soru başına toplam süre bütçesi (tasarım: 5 sn).</summary>
     public int MeasurementBudgetMs { get; set; } = 5_000;
 
-    /// <summary>[F5] Her n için çalıştırma sayısı; medyanı alınır (tasarım: 3).</summary>
+    /// <summary>[F5] Her n için çalıştırma sayısı (tasarım: 3). Süre için en kısası, bellek için medyanı alınır.</summary>
     public int MeasurementRepeats { get; set; } = 3;
 
     /// <summary>[F5] Ölçümün başladığı n (tasarım: 16); her adımda iki katına çıkar.</summary>
@@ -38,11 +38,21 @@ public sealed class RunnerOptions
     /// <summary>[F5] Bir çalışma bu süreden kısaysa (ms) ölçüm gürültüsü görecelidir; o n için tekrar sayısı artırılır.</summary>
     public int FastRunThresholdMs { get; set; } = 60;
 
-    /// <summary>[F5] Hızlı çalışmalarda tekrar sayısı (medyan için).</summary>
+    /// <summary>[F5] Hızlı çalışmalarda tekrar sayısı.</summary>
     public int FastRunRepeats { get; set; } = 5;
 
     /// <summary>[F5] Üretilen tek bir ölçüm girdisinin en büyük boyutu; aşılacaksa n büyütülmez.</summary>
     public int MaxBenchmarkInputBytes { get; set; } = 16 * 1024 * 1024;
+
+    /// <summary>
+    /// [F6] Kod sorusu puanının varsayılan dağılımı (yüzde, toplamı 100): testler / zaman karmaşıklığı / bellek karmaşıklığı.
+    /// Karar K1: 70 / 15 / 15. Soruda özel ağırlık girilmişse o kullanılır (coding_specs).
+    /// </summary>
+    public short DefaultTestWeightPct { get; set; } = 70;
+
+    public short DefaultTimeWeightPct { get; set; } = 15;
+
+    public short DefaultSpaceWeightPct { get; set; } = 15;
 
     /// <summary>Bu süreden uzun süren bir ölçüm çalışması tekrarlanmaz (gürültü süreye göre önemsiz).</summary>
     public int SlowRunThresholdMs { get; set; } = 400;
