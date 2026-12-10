@@ -144,3 +144,67 @@ Tüm çözüm: 0 hata, 0 uyarı. 591/591 test geçti (vize ve F1 dahil 516, Runn
 - **Ekran göz ile denetlenmedi.** `CodingQuestionEditorView` derleniyor ve arkasındaki ViewModel akışları testli. Ancak uygulama açılıp ekranın görünümüne bakılmadı.
 - **Karmaşıklık kontrolü F5'te gelecek.** Doğrulama beklenen karmaşıklıkla uyumu henüz kontrol etmiyor; ekranda bu not gösteriliyor.
 - **Linux/macOS hâlâ denenmedi** (F2'deki not geçerli).
+
+## F4 — Öğrenci kod editörü ve deneme (2026-12-10)
+
+**Kararlar (Bölüm 22):**
+
+- **K7 — deneme hakkı:** Eğitmen sınav formunda soru başına deneme hakkı girer; boş bırakırsa sınırsızdır (`exams.max_code_runs`, 1–100). Yalnızca derlenen denemeler haktan düşer. Derleme hatası veren veya yasaklı çağrı nedeniyle reddedilen deneme sayılmaz. Hak dolunca kod kaydedilmeye devam eder ve teslimde değerlendirilir.
+- **K8 — gizli testler:** Öğrenci gizli testlerin yalnızca sayısını görür. Girdisi, beklenen çıktısı ve sonucu öğrenciye giden hiçbir yanıtta yer almaz. Deneme gizli testleri hiç çalıştırmaz.
+
+**Sunucu:**
+
+- Kod cevabı otomatik kayıtla `answers.code_text` kolonuna yazılır (vize kayıt kuyruğu, en fazla 64 KB). Kod değişince eski puan silinir.
+- Sınav kâğıdında kod sorusu için başlangıç kodu, süre ve bellek sınırı, açık testler, gizli test sayısı, deneme hakkı ve son deneme gelir.
+- Tasarım 15.2'deki uç noktalar:
+  - `POST /api/student/submissions/{sid}/answers/{eqId}/runs`: deneme. Kod kaydedilir, hak kontrol edilir, kuyruğa alınır; `202` ile çalıştırma numarası ve kuyruk sırası döner.
+  - `GET /api/student/code-runs/{id}`: öğrencinin kendi sonucu (yalnızca açık testler). Başkasının sonucu 403 döner.
+  - `GET /api/code-runs/{id}`: eğitmen için tam sonuç (kod, gizli testler, ağırlıklar).
+- Hata kodları: hak dolunca 409 `RUN_LIMIT`; önceki deneme bitmeden yenisi istenirse 409 `RUN_IN_PROGRESS`. Böylece bir öğrenci kuyruğu dolduramaz.
+- `CodeRunQueue` ve `CodeRunWorker` (arka plan servisi): istek önce veritabanına `Queued` olarak yazılır, sonra kuyruğa girer. En fazla `çekirdek − 2` iş aynı anda çalışır. Sunucu iş ortasında kapanırsa yarım kalan işler açılışta yeniden işlenir.
+- Bir çalıştırmanın adımları: tarama (yasaklı çağrı satır numarasıyla gösterilir) → gcc → testler → sonuç. `CodeRunFinished` bildirimi yalnızca o öğrencinin bağlantılarına gider. Bildirim kaçarsa istemci saniyede bir sorar.
+- **Resmi değerlendirme (FT-10):** Öğrenci teslim ettiğinde de süre dolduğunda ya da eğitmen sınavı bitirdiğinde de kayıtlı son kod `Official` çalıştırma olarak yazılır ve tüm testlerde (gizliler dahil) çalışır. Bitince gönderim yeniden puanlanır. Çalıştırmanın "bitti" olarak işaretlenmesi ve puanın yazılması aynı veritabanı işleminde yapılır.
+- **Ara puanlama (`CodingGrader`):** puan × (geçen testlerin ağırlık toplamı / tüm ağırlıklar). Derlenmeyen, reddedilen veya henüz bitmeyen çalıştırma 0 puandır; bitince puan güncellenir. Karmaşıklık payları (varsayılan %15 + %15) F5–F6'da eklenecek; o zamana kadar puanın tamamı testlerden gelir.
+- F3'teki geçici "kod sorulu sınav yayınlanamaz" kuralı kaldırıldı.
+
+**Öğrenci uygulaması (`CodeQuestionView`):**
+
+- AvaloniaEdit 12.0.0 (MIT, AvaloniaUI) editörü eklendi. Sağladıkları:
+  - C renklendirme, satır numarası, otomatik girinti
+  - derleme hatası olan satırda kırmızı, uyarıda sarı zemin
+- "Çalıştır" düğmesi, kalan deneme hakkı, kuyruk sırası, derleme mesajları (satır ve sütun) ve açık testlerin sonucu. Geçmeyen testte girdi, beklenen çıktı ve öğrencinin çıktısı yan yana gösterilir.
+- Açık testler çalıştırmadan önce de görünür. Gizli testlerin yalnızca sayısı yazar.
+- Ekran yeniden açılınca kod ve son denemenin sonucu geri gelir. Sınav kapanınca editör salt okunur olur.
+- Başlangıç kodu tek başına "cevaplandı" sayılmaz.
+
+**Eğitmen uygulaması:** Sınav formuna "Kod sorusu deneme hakkı" alanı eklendi.
+
+**Doğrulama:** 0 hata, 0 uyarı. 632/632 test geçti (sunucu 557, Runner 75). Açıklı paket yok.
+
+- FT-07: Doğru çözümde iki açık test OK geldi. Deneme gizli testi çalıştırmadı. Kâğıdın ve sonucun ham JSON yanıtında gizli testin girdisi (7777) ve çıktısı hiç geçmedi.
+- FT-08: Yanlış çıktıda sonuç WA oldu; girdi 3, beklenen 9, öğrencinin çıktısı 10 gösterildi.
+- FT-09: Hak 2 iken derleme hatalı ve yasaklı çağrılı denemeler haktan düşmedi. İki derlenen denemeden sonra üçüncüsü 409 `RUN_LIMIT` döndü. Kod kaydı devam etti.
+- FT-10: Eğitmen sınavı bitirdi ve sonuçlar şöyle oldu:
+
+  | Öğrencinin durumu | Puan |
+  |---|---|
+  | Hiç çalıştırmadan doğru kod kaydetti | 10/10 |
+  | Gizli testi (ağırlık 2) geçemeyen kod kaydetti | 5/10 |
+  | Kod yazmadı | 0 (çalıştırma oluşmadı) |
+  | Kendisi teslim etti | 10/10 |
+
+  Resmi çalıştırma gizli dahil 3 testi koştu ve eğitmen gizli test sonucunu gördü.
+- Ayrıca denendi:
+  - başka öğrencinin sonucu 403 döndü
+  - sınav bittikten sonra deneme 409 döndü
+  - deneme hakkı 0 girilince 422 döndü
+  - öğrenci ekranının ViewModel'i gerçek API ile çalıştı: derleme hatası işareti, WA ayrıntısı, OK sonucu, hak bitince düğmenin kapanması, ekran yeniden açılınca son sonucun gelmesi
+
+**Gözlem:** Laboratuvardaki 32-bit MinGW, `%lld` için `-Wall` uyarısı veriyor ama program doğru çalışıyor. Öğrenci bunu sarı uyarı olarak görür. Windows'ta program çıktısı `\r\n` ile biter; karşılaştırma bunu zaten yok sayıyor, ekranda da `\n`'e çevrilerek gösterilir.
+
+**Açık kalanlar:**
+
+- **Ekranlar göz ile denetlenmedi.** `CodeQuestionView` (AvaloniaEdit) ve sınav formundaki yeni alan derleniyor ve ViewModel'ler testli. Ancak uygulama açılıp editörün görünümüne bakılmadı. F3'teki eğitmen ekranı için de aynı not geçerli.
+- **Puan şimdilik yalnızca testlerden geliyor.** Karmaşıklık ölçümü F5'te, nihai puanlama F6'da gelecek.
+- **Dışarıdan yapıştırma engeli** (tasarımda isteğe bağlı) yapılmadı.
+- **Linux/macOS hâlâ denenmedi.**

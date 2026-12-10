@@ -14,7 +14,7 @@ namespace ProgLab.Server.Grading;
 /// Gönderim puanlama. Tekrar çalıştırılması aynı sonucu verir; eğitmenin elle verdiği puana dokunmaz.
 /// Teslimde, otomatik teslimde ve elle düzeltmeden sonra, çağıranın işlemi içinde çalışır.
 /// </summary>
-public sealed class GradingService(AppDbContext db, IEnumerable<IGrader> graders, ActivityRecorder recorder)
+public sealed class GradingService(AppDbContext db, IEnumerable<IGrader> graders, ActivityRecorder recorder, CodingGrader codingGrader)
 {
     private const int MaxNoteLength = 300;
 
@@ -28,6 +28,7 @@ public sealed class GradingService(AppDbContext db, IEnumerable<IGrader> graders
     {
         var questions = await GetAnswerKeyAsync(submission.ExamId, ct);
         var answers = await db.Answers.Where(a => a.SubmissionId == submission.Id).ToListAsync(ct);
+        var officialRuns = await LatestOfficialRunsAsync(questions, answers, ct);
 
         var total = 0m;
         foreach (var question in questions)
@@ -39,7 +40,9 @@ public sealed class GradingService(AppDbContext db, IEnumerable<IGrader> graders
                 continue;
             }
 
-            var result = _graders[question.Question!.Type].Grade(question, answer);
+            var result = question.Question!.Type == QuestionType.Coding
+                ? codingGrader.Grade(question, answer is null ? null : officialRuns.GetValueOrDefault(answer.Id))
+                : _graders[question.Question.Type].Grade(question, answer);
             total += result.Score;
 
             // Cevap satırı yoksa soru boş bırakılmıştır: toplama 0 olarak girer.
@@ -120,6 +123,28 @@ public sealed class GradingService(AppDbContext db, IEnumerable<IGrader> graders
         return new OverrideScoreResponse(request.Score, total);
     }
 
+    /// <summary>[FİNAL] Kod sorularında her cevabın en son resmi çalıştırması (bekleyen dahil) ve test sonuçları.</summary>
+    private async Task<Dictionary<long, CodeRun>> LatestOfficialRunsAsync(List<ExamQuestion> questions, List<Answer> answers, CancellationToken ct)
+    {
+        var codingQuestionIds = questions.Where(q => q.Question!.Type == QuestionType.Coding).Select(q => q.Id).ToHashSet();
+        var answerIds = answers.Where(a => codingQuestionIds.Contains(a.ExamQuestionId)).Select(a => a.Id).ToList();
+        if (answerIds.Count == 0)
+        {
+            return [];
+        }
+
+        var latestIds = await db.CodeRuns
+            .Where(r => answerIds.Contains(r.AnswerId) && r.Kind == RunKind.Official)
+            .GroupBy(r => r.AnswerId)
+            .Select(g => g.Max(r => r.Id))
+            .ToListAsync(ct);
+
+        return await db.CodeRuns.AsNoTracking()
+            .Where(r => latestIds.Contains(r.Id))
+            .Include(r => r.TestResults)
+            .ToDictionaryAsync(r => r.AnswerId, ct);
+    }
+
     private async Task<List<ExamQuestion>> GetAnswerKeyAsync(int examId, CancellationToken ct)
     {
         if (!_answerKeys.TryGetValue(examId, out var questions))
@@ -129,6 +154,7 @@ public sealed class GradingService(AppDbContext db, IEnumerable<IGrader> graders
                 .Where(q => q.ExamId == examId)
                 .Include(q => q.Question).ThenInclude(q => q!.Options)
                 .Include(q => q.Question).ThenInclude(q => q!.AnswerKeys)
+                .Include(q => q.Question).ThenInclude(q => q!.TestCases)
                 .AsSplitQuery()
                 .ToListAsync(ct);
             _answerKeys[examId] = questions;

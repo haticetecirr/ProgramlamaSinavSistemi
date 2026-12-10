@@ -86,6 +86,10 @@ public sealed partial class ExamEditorViewModel : ObservableObject
     [ObservableProperty]
     private decimal? _durationMinutes = DefaultDuration;
 
+    /// <summary>[FİNAL] Kod sorularında soru başına deneme hakkı; boş = sınırsız. Yalnızca derlenen denemeler sayılır.</summary>
+    [ObservableProperty]
+    private decimal? _maxCodeRuns;
+
     [ObservableProperty]
     private DateTime? _startDate;
 
@@ -244,7 +248,8 @@ public sealed partial class ExamEditorViewModel : ObservableObject
             IsExam ? (int?)DurationMinutes : null,
             IsExam ? null : startsAt,
             IsExam ? null : endsAt,
-            _rowVersion);
+            _rowVersion,
+            MaxCodeRuns is { } runs ? (int)runs : null);
 
         var saved = _examId is { } id
             ? await _api.UpdateExamAsync(id, request)
@@ -284,6 +289,7 @@ public sealed partial class ExamEditorViewModel : ObservableObject
         IsExam = exam.Kind == ExamKind.Exam;
         SelectedClass = Classes.FirstOrDefault(c => c.Id == exam.ClassId);
         DurationMinutes = exam.DurationMinutes;
+        MaxCodeRuns = exam.MaxCodeRuns;
 
         if (exam.StartsAt is { } startInstant)
         {

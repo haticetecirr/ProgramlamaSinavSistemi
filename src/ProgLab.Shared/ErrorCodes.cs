@@ -93,7 +93,10 @@ public static class ErrorCodes
     public const string QuestionLocked = "QUESTION_LOCKED";
     public const string NotCodingQuestion = "NOT_CODING_QUESTION";
     public const string CompilerUnavailable = "COMPILER_UNAVAILABLE";
-    public const string CodingNotYetSupportedInExams = "CODING_NOT_YET_SUPPORTED_IN_EXAMS";
+    public const string RunLimit = "RUN_LIMIT";
+    public const string RunInProgress = "RUN_IN_PROGRESS";
+    public const string CodeRunNotFound = "CODE_RUN_NOT_FOUND";
+    public const string InvalidMaxCodeRuns = "INVALID_MAX_CODE_RUNS";
 
     // Dokümanın hata tablosunda karşılığı olmayan durum için Aşama 8'de eklendi
     public const string SubmissionNotFound = "SUBMISSION_NOT_FOUND";

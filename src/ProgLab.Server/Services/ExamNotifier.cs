@@ -43,6 +43,10 @@ public sealed class ExamNotifier(IHubContext<ExamHub> hub, ConnectionTracker tra
     public Task SecondDeviceAsync(SecondDeviceEvent warning) =>
         ToInstructorsAsync(HubEvents.SecondDeviceWarning, warning);
 
+    /// <summary>[FİNAL] Yalnızca çalıştırmayı isteyen öğrencinin bağlantılarına gider.</summary>
+    public Task CodeRunFinishedAsync(int studentId, CodeRunFinishedEvent finished) => SendSafelyAsync(() =>
+        hub.Clients.Clients(tracker.GetConnectionIds(studentId).ToList()).SendAsync(HubEvents.CodeRunFinished, finished));
+
     private Task ToInstructorsAsync(string eventName, object payload) => SendSafelyAsync(() =>
         hub.Clients.Group(ExamHub.InstructorsGroup).SendAsync(eventName, payload));
 

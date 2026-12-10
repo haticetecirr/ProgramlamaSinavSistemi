@@ -290,15 +290,7 @@ public sealed partial class CodingQuestionEditorViewModel : ObservableObject
             ShowSummary($"{result.Tests.Count(t => t.Status != TestStatus.Ok)} test case örnek çözümle geçmedi. Beklenen çıktıyı veya çözümü kontrol edin.", passed: false);
     }
 
-    public static string StatusLabel(TestStatus status) => status switch
-    {
-        TestStatus.Ok => "OK",
-        TestStatus.WrongAnswer => "Yanlış çıktı (WA)",
-        TestStatus.TimeLimitExceeded => "Süre aşımı (TLE)",
-        TestStatus.MemoryLimitExceeded => "Bellek aşımı (MLE)",
-        TestStatus.RuntimeError => "Çalışma hatası (RE)",
-        _ => status.ToString()
-    };
+    public static string StatusLabel(TestStatus status) => CodeRunTexts.StatusLabel(status);
 
     private static string Shorten(string text)
     {

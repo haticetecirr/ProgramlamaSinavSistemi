@@ -18,10 +18,11 @@ public sealed record StudentQuestionDto(
     QuestionType Type,
     string Text,
     decimal Points,
-    IReadOnlyList<StudentOptionDto> Options);
+    IReadOnlyList<StudentOptionDto> Options,
+    StudentCodingDto? Coding = null);
 
 /// <summary>Öğrencinin daha önce kaydedilmiş cevabı. Puan bilgisi içermez.</summary>
-public sealed record StudentAnswerDto(int ExamQuestionId, int? SelectedOptionId, string? TextAnswer);
+public sealed record StudentAnswerDto(int ExamQuestionId, int? SelectedOptionId, string? TextAnswer, string? CodeText = null);
 
 /// <summary>Sınav kâğıdı: sorular ve kayıtlı cevaplar.</summary>
 public sealed record StudentPaperDto(
@@ -35,8 +36,8 @@ public sealed record StudentPaperDto(
     IReadOnlyList<StudentQuestionDto> Questions,
     IReadOnlyList<StudentAnswerDto> Answers);
 
-/// <summary>Otomatik kayıt. Çoktan seçmelide seçenek (boş = işaret kaldırıldı), klasikte metin.</summary>
-public sealed record SaveAnswerRequest(int? SelectedOptionId, string? TextAnswer);
+/// <summary>Otomatik kayıt. Çoktan seçmelide seçenek (boş = işaret kaldırıldı), klasikte metin, [FİNAL] kod sorusunda kod.</summary>
+public sealed record SaveAnswerRequest(int? SelectedOptionId, string? TextAnswer, string? CodeText = null);
 
 /// <summary>Teslim sonucu. Zaman sunucu saatidir.</summary>
 /// <summary>Elle puan düzeltme isteği.</summary>

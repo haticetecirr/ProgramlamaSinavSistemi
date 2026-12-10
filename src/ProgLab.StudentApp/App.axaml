@@ -12,12 +12,18 @@
     <DataTemplate DataType="vm:LobbyViewModel"><views:LobbyView /></DataTemplate>
     <DataTemplate DataType="vm:ExamPaperViewModel"><views:ExamPaperView /></DataTemplate>
     <DataTemplate DataType="vm:SubmittedViewModel"><views:SubmittedView /></DataTemplate>
-    <!-- Soru tipine göre şablon. Finalde kod sorusu şablonu buraya eklenir. -->
+    <!-- Soru tipine göre şablon. -->
     <DataTemplate DataType="vm:MultipleChoiceQuestionViewModel"><views:MultipleChoiceQuestionView /></DataTemplate>
     <DataTemplate DataType="vm:ClassicQuestionViewModel"><views:ClassicQuestionView /></DataTemplate>
+    <DataTemplate DataType="vm:CodeQuestionViewModel"><views:CodeQuestionView /></DataTemplate>
   </Application.DataTemplates>
   <Application.Styles>
     <FluentTheme />
+    <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Courier New, monospace" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
     <Style Selector="TextBlock.error">
       <Setter Property="Foreground" Value="#EF5350" />
       <Setter Property="TextWrapping" Value="Wrap" />

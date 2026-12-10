@@ -35,10 +35,11 @@ public abstract partial class PaperQuestionViewModel(StudentQuestionDto question
         onChanged?.Invoke(this);
     }
 
-    public static PaperQuestionViewModel Create(StudentQuestionDto question, int number, StudentAnswerDto? saved, Action<PaperQuestionViewModel>? onChanged) => question.Type switch
+    public static PaperQuestionViewModel Create(StudentQuestionDto question, int number, StudentAnswerDto? saved, Action<PaperQuestionViewModel>? onChanged, ICodeRunGateway? codeRuns = null) => question.Type switch
     {
         QuestionType.MultipleChoice => new MultipleChoiceQuestionViewModel(question, number, saved, onChanged),
         QuestionType.Classic => new ClassicQuestionViewModel(question, number, saved, onChanged),
+        QuestionType.Coding => new CodeQuestionViewModel(question, number, saved, onChanged, codeRuns),
         _ => throw new NotSupportedException($"Desteklenmeyen soru tipi: {question.Type}")
     };
 }

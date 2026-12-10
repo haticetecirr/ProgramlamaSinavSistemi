@@ -65,7 +65,10 @@ public static class ErrorMessages
         [ErrorCodes.QuestionLocked] = "Bu soru yayınlanmış bir sınavda kullanıldı. Soruyu düzenleyip kaydedin; yeni sürüm oluşur.",
         [ErrorCodes.NotCodingQuestion] = "Bu işlem yalnızca kod soruları içindir.",
         [ErrorCodes.CompilerUnavailable] = "Sunucuda C derleyicisi (gcc) bulunamadı. Kurulum belgesindeki gcc adımına bakın.",
-        [ErrorCodes.CodingNotYetSupportedInExams] = "Kod soruları öğrenci kod editörü tamamlanınca sınavda yayınlanabilecek.",
+        [ErrorCodes.RunLimit] = "Bu soru için deneme hakkınız doldu. Kodunuz kaydedilmeye devam eder; teslimde değerlendirilir.",
+        [ErrorCodes.RunInProgress] = "Önceki çalıştırmanız sürüyor; sonucu gelince yeniden deneyin.",
+        [ErrorCodes.CodeRunNotFound] = "Çalıştırma bulunamadı.",
+        [ErrorCodes.InvalidMaxCodeRuns] = "Deneme hakkı 1 ile 100 arasında olmalı veya boş bırakılmalıdır.",
         [ApiException.ConnectionFailed] = "Sunucuya ulaşılamadı. Sunucunun açık olduğunu, adresi ve ağ bağlantınızı kontrol edin; güvenlik duvarı engelliyor olabilir."
     };
 

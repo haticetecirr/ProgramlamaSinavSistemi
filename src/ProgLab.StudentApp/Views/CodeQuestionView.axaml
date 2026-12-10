@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ProgLab.StudentApp.ViewModels"
+             xmlns:dto="using:ProgLab.Shared.Dtos"
+             xmlns:ae="using:AvaloniaEdit"
+             x:Class="ProgLab.StudentApp.Views.CodeQuestionView"
+             x:DataType="vm:CodeQuestionViewModel">
+  <StackPanel Spacing="10" Margin="0,0,12,0">
+    <TextBlock Classes="section" Text="{Binding Heading}" />
+    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="16" />
+    <TextBlock Text="{Binding LimitsText}" Opacity="0.7" TextWrapping="Wrap" />
+    <TextBlock Text="Program girdiyi standart girdiden (scanf) okur, sonucu ekrana (printf) yazar." Opacity="0.7" TextWrapping="Wrap" />
+
+    <!-- Kod editörü: C renklendirme, satır numarası, otomatik girinti, hatalı satır işareti -->
+    <Border BorderBrush="#40808080" BorderThickness="1" CornerRadius="4">
+      <ae:TextEditor x:Name="Editor"
+                     Height="380"
+                     ShowLineNumbers="True"
+                     FontFamily="Cascadia Mono, Consolas, Courier New, monospace"
+                     FontSize="14"
+                     HorizontalScrollBarVisibility="Auto"
+                     VerticalScrollBarVisibility="Auto"
+                     AutomationProperties.Name="Kod editörü" />
+    </Border>
+
+    <StackPanel Orientation="Horizontal" Spacing="10">
+      <Button Content="Çalıştır" Command="{Binding RunCommand}" AutomationProperties.Name="Kodu açık testlerde çalıştır" />
+      <ProgressBar Width="120" IsIndeterminate="True" IsVisible="{Binding IsRunning}" VerticalAlignment="Center" />
+      <TextBlock Text="{Binding RunStatusText}" VerticalAlignment="Center" Opacity="0.8" />
+    </StackPanel>
+    <TextBlock Text="{Binding RunsText}" Opacity="0.7" TextWrapping="Wrap" />
+    <TextBlock Classes="error" Text="{Binding ErrorMessage}" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+    <!-- Sonuç -->
+    <TextBlock Text="{Binding ResultSummary}" TextWrapping="Wrap" FontWeight="SemiBold"
+               IsVisible="{Binding ResultSummary, Converter={x:Static ObjectConverters.IsNotNull}}"
+               Foreground="{Binding ResultIsOk, Converter={x:Static vm:ResultBrushConverter.Instance}}" />
+    <ItemsControl ItemsSource="{Binding Diagnostics}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <TextBlock Text="{Binding}" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas, Courier New, monospace" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <ItemsControl ItemsSource="{Binding TestResults}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:TestResultRow">
+          <Border BorderBrush="#40808080" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,3">
+            <StackPanel Spacing="4">
+              <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                         Foreground="{Binding IsOk, Converter={x:Static vm:ResultBrushConverter.Instance}}" />
+              <Grid ColumnDefinitions="*,8,*,8,*" RowDefinitions="Auto,Auto" IsVisible="{Binding HasDetails}">
+                <TextBlock Text="Girdi" Opacity="0.7" />
+                <TextBlock Grid.Row="1" Classes="mono" Text="{Binding Input}" />
+                <TextBlock Grid.Column="2" Text="Beklenen çıktı" Opacity="0.7" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Classes="mono" Text="{Binding Expected}" />
+                <TextBlock Grid.Column="4" Text="Sizin çıktınız" Opacity="0.7" />
+                <TextBlock Grid.Row="1" Grid.Column="4" Classes="mono" Text="{Binding Actual}" />
+              </Grid>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <!-- Açık testler (öğrenci sınamadan önce de görür) -->
+    <TextBlock Classes="section" Text="Örnek (açık) testler" Margin="0,8,0,0" IsVisible="{Binding HasOpenTests}" />
+    <ItemsControl ItemsSource="{Binding OpenTests}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="dto:StudentOpenTestDto">
+          <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,Auto,Auto" Margin="0,4">
+            <TextBlock Grid.ColumnSpan="3" Text="{Binding OrderNo, StringFormat='Test {0}'}" FontWeight="SemiBold" />
+            <TextBlock Grid.Row="1" Text="Girdi" Opacity="0.7" />
+            <TextBlock Grid.Row="2" Classes="mono" Text="{Binding InputData}" />
+            <TextBlock Grid.Row="1" Grid.Column="2" Text="Beklenen çıktı" Opacity="0.7" />
+            <TextBlock Grid.Row="2" Grid.Column="2" Classes="mono" Text="{Binding ExpectedOutput}" />
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Text="{Binding HiddenTestsText}" Opacity="0.7" TextWrapping="Wrap" />
+  </StackPanel>
+</UserControl>

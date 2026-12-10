@@ -35,6 +35,7 @@ public sealed partial class ExamPaperViewModel : ObservableObject
 
     private CancellationTokenSource? _ticking;
     private AnswerSaveQueue? _queue;
+    private CodeRunGateway? _codeRuns;
     private long _submissionId;
     private ExamKind _kind;
     private bool _leaveWarned;
@@ -146,11 +147,19 @@ public sealed partial class ExamPaperViewModel : ObservableObject
             _kind = paper.Kind;
 
             Questions.Clear();
+            _codeRuns?.Dispose();
+            _codeRuns = new CodeRunGateway(_api, () => _submissionId, _hub);
             var number = 0;
             foreach (var question in paper.Questions)
             {
                 var saved = paper.Answers.FirstOrDefault(a => a.ExamQuestionId == question.ExamQuestionId);
-                Questions.Add(PaperQuestionViewModel.Create(question, ++number, saved, OnAnswerChanged));
+                Questions.Add(PaperQuestionViewModel.Create(question, ++number, saved, OnAnswerChanged, _codeRuns));
+            }
+
+            // [FİNAL] Kod sorularında son denemenin sonucu yeniden gösterilir.
+            foreach (var code in Questions.OfType<CodeQuestionViewModel>())
+            {
+                await code.LoadLastRunAsync();
             }
 
             AnsweredCount = Questions.Count(q => q.IsAnswered);
@@ -295,6 +304,8 @@ public sealed partial class ExamPaperViewModel : ObservableObject
     public void Stop()
     {
         StopListening();
+        _codeRuns?.Dispose();
+        _codeRuns = null;
         var queue = _queue;
         _queue = null;
         if (queue is not null)
@@ -407,6 +418,10 @@ public sealed partial class ExamPaperViewModel : ObservableObject
         IsClosed = true;
         IsConfirmingSubmit = false;
         ClosedMessage = message;
+        foreach (var code in Questions.OfType<CodeQuestionViewModel>())
+        {
+            code.IsReadOnly = true;
+        }
     }
 
     private void OnTimeSync(TimeSyncEvent e)

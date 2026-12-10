@@ -208,6 +208,18 @@ public sealed class ApiClient(HttpClient http, TokenStore? tokens = null)
     public Task SaveAnswerAsync(long submissionId, int examQuestionId, SaveAnswerRequest answer, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Put, $"api/student/submissions/{submissionId}/answers/{examQuestionId}", answer, ct);
 
+    /// <summary>[FİNAL] Kod denemesi: kod kaydedilir ve kuyruğa alınır.</summary>
+    public Task<RunCodeResponse> RunCodeAsync(long submissionId, int examQuestionId, string codeText, CancellationToken ct = default) =>
+        SendAsync<RunCodeResponse>(HttpMethod.Post, $"api/student/submissions/{submissionId}/answers/{examQuestionId}/runs", new RunCodeRequest(codeText), ct);
+
+    /// <summary>[FİNAL] Öğrencinin kendi çalıştırma sonucu.</summary>
+    public Task<StudentCodeRunDto> GetStudentCodeRunAsync(long runId, CancellationToken ct = default) =>
+        SendAsync<StudentCodeRunDto>(HttpMethod.Get, $"api/student/code-runs/{runId}", null, ct);
+
+    /// <summary>[FİNAL] Eğitmen için tam çalıştırma sonucu.</summary>
+    public Task<CodeRunDto> GetCodeRunAsync(long runId, CancellationToken ct = default) =>
+        SendAsync<CodeRunDto>(HttpMethod.Get, $"api/code-runs/{runId}", null, ct);
+
     public Task<SubmitResponse> SubmitAsync(long submissionId, CancellationToken ct = default) =>
         SendAsync<SubmitResponse>(HttpMethod.Post, $"api/student/submissions/{submissionId}/submit", null, ct);
 

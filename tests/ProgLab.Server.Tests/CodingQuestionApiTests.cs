@@ -229,7 +229,7 @@ public sealed class CodingQuestionApiTests(MigratedDatabaseFixture fixture) : IC
     }
 
     [Fact]
-    public async Task ExamWithCodingQuestion_CannotBePublishedUntilStudentEditorExists()
+    public async Task ExamWithCodingQuestion_CanBePublished_AndLocksQuestion()
     {
         var (api, request) = await CodingAsync("Yayın kontrolü");
         var question = await api.CreateQuestionAsync(request);
@@ -237,10 +237,10 @@ public sealed class CodingQuestionApiTests(MigratedDatabaseFixture fixture) : IC
         var exam = await api.CreateExamAsync(new SaveExamRequest("Kodlu sınav", null, ExamKind.Exam, classId, 40, null, null));
         await api.ReplaceExamQuestionsAsync(exam.Id, [new ExamQuestionInput(question.Id, 1, null)]);
 
-        var error = await Assert.ThrowsAsync<ApiException>(() => api.PublishExamAsync(exam.Id));
+        // F3'teki geçici "yayınlanamaz" kuralı F4'te kaldırıldı.
+        await api.PublishExamAsync(exam.Id);
 
-        Assert.Equal(ErrorCodes.CodingNotYetSupportedInExams, error.Code);
-        Assert.False((await api.GetQuestionAsync(question.Id)).IsLocked);
+        Assert.True((await api.GetQuestionAsync(question.Id)).IsLocked);
     }
 
     [Fact]

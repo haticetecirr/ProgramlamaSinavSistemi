@@ -10,6 +10,9 @@ public static class ExamRules
 {
     public const decimal MaxPoints = 9999.99m; // numeric(6,2) üst sınırı
 
+    /// <summary>[FİNAL] Soru başına deneme hakkının üst sınırı; boş = sınırsız.</summary>
+    public const int MaxCodeRunsLimit = 100;
+
     /// <summary>Taslak kaydındaki zorunlu alanlar.</summary>
     public static void ValidateDraft(SaveExamRequest request)
     {
@@ -32,6 +35,11 @@ public static class ExamRules
             && (request.StartsAt is not { } start || request.EndsAt is not { } end || start >= end))
         {
             throw Unprocessable(ErrorCodes.InvalidTimeWindow, "Ödevin başlangıcı bitişinden önce olmalıdır.");
+        }
+
+        if (request.MaxCodeRuns is < 1 or > MaxCodeRunsLimit)
+        {
+            throw Unprocessable(ErrorCodes.InvalidMaxCodeRuns, $"Deneme hakkı 1 ile {MaxCodeRunsLimit} arasında olmalı veya boş bırakılmalıdır (sınırsız).");
         }
     }
 
