@@ -11,7 +11,8 @@ namespace ProgLab.InstructorApp.ViewModels;
 public sealed record LineSeries(string Title, string XLabel, string YLabel, double[] X, double[] Y);
 
 /// <summary>[F7] Çubuk grafiği: her çubuğun etiketi ve değeri.</summary>
-public sealed record BarSeries(string Title, string YLabel, string[] Labels, double[] Values);
+/// <param name="Counts">[F9] Değerler sayım (öğrenci sayısı): eksende 0,2 gibi kesirli değerler gösterilmez.</param>
+public sealed record BarSeries(string Title, string YLabel, string[] Labels, double[] Values, bool Counts = false);
 
 /// <summary>[F7] Rapor metinleri; ekranlar ve testler aynı biçimi kullanır.</summary>
 public static class ReportTexts
@@ -20,11 +21,12 @@ public static class ReportTexts
 
     public static string Score(decimal? score) => score is { } s ? s.ToString("0.##") : "—";
 
-    public static string Complexity(ComplexityStatus? status, ComplexityClass? value, decimal? r2, bool? ok)
+    /// <param name="compact">[F9] Liste hücresi için kısa metin (R² yok): uzun metin dar sütunda yanındaki sütuna taşıyordu.</param>
+    public static string Complexity(ComplexityStatus? status, ComplexityClass? value, decimal? r2, bool? ok, bool compact = false)
     {
         if (status is null) return "ölçülmedi";
         var measured = status == ComplexityStatus.Estimated && value is { } v ? v.ToBigO() : "Belirlenemedi";
-        var fit = r2 is { } x ? $" (R² {x:0.00})" : "";
+        var fit = r2 is { } x && !compact ? $" (R² {x:0.00})" : "";
         var verdict = ok switch { true => " ✓", false => " ✗", null => " · karar bekliyor" };
         return $"{measured}{fit}{verdict}";
     }
@@ -51,7 +53,7 @@ public static class ReportTexts
         }
 
         var labels = Enumerable.Range(0, bins).Select(i => $"{i * width:0.#}–{(i + 1) * width:0.#}").ToArray();
-        return new BarSeries("Puan dağılımı", "Öğrenci sayısı", labels, counts);
+        return new BarSeries("Puan dağılımı", "Öğrenci sayısı", labels, counts, Counts: true);
     }
 }
 
@@ -68,9 +70,14 @@ public sealed class CodingReportRow(CodingReportRowDto row)
 
     public string TestText { get; } = row.Tests.Count == 0 ? "—" : $"{row.PassedWeight:0.##}/{row.TotalWeight:0.##}";
 
-    public string TimeText { get; } = ReportTexts.Complexity(row.TimeStatus, row.TimeClass, row.TimeFitR2, row.TimeOk);
+    public string TimeText { get; } = ReportTexts.Complexity(row.TimeStatus, row.TimeClass, row.TimeFitR2, row.TimeOk, compact: true);
 
-    public string SpaceText { get; } = ReportTexts.Complexity(row.SpaceStatus, row.SpaceClass, row.SpaceFitR2, row.SpaceOk);
+    public string SpaceText { get; } = ReportTexts.Complexity(row.SpaceStatus, row.SpaceClass, row.SpaceFitR2, row.SpaceOk, compact: true);
+
+    /// <summary>[F9] Hücrenin ipucu: R² dahil tam metin.</summary>
+    public string TimeDetail { get; } = ReportTexts.Complexity(row.TimeStatus, row.TimeClass, row.TimeFitR2, row.TimeOk);
+
+    public string SpaceDetail { get; } = ReportTexts.Complexity(row.SpaceStatus, row.SpaceClass, row.SpaceFitR2, row.SpaceOk);
 
     public string ScoreText { get; } = ReportTexts.Score(row.Score) + (row.IsProvisional ? " (geçici)" : "");
 }
@@ -337,7 +344,7 @@ public sealed partial class ClassReportViewModel(ApiClient api, int examId, Acti
             ? null
             : new BarSeries("Ölçülen karmaşıklık dağılımı", "Öğrenci sayısı",
                 report.Distribution.Select(d => $"S{d.OrderNo} {(d.IsTime ? "zaman" : "bellek")} {d.Class?.ToBigO() ?? "?"}").ToArray(),
-                report.Distribution.Select(d => (double)d.Count).ToArray());
+                report.Distribution.Select(d => (double)d.Count).ToArray(), Counts: true);
     }
 
     [RelayCommand]

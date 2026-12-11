@@ -2,7 +2,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
-using AvaloniaEdit.Highlighting;
+using Avalonia.Styling;
 using AvaloniaEdit.Rendering;
 using ProgLab.StudentApp.ViewModels;
 
@@ -21,7 +21,8 @@ public sealed partial class CodeQuestionView : UserControl
     public CodeQuestionView()
     {
         InitializeComponent();
-        Editor.SyntaxHighlighting = HighlightingManager.Instance.GetDefinition("C++");
+        ApplyHighlighting();
+        ActualThemeVariantChanged += (_, _) => ApplyHighlighting();
         Editor.Options.ConvertTabsToSpaces = true;
         Editor.Options.IndentationSize = 4;
         Editor.TextArea.TextView.BackgroundRenderers.Add(_markers);
@@ -70,6 +71,10 @@ public sealed partial class CodeQuestionView : UserControl
             ApplyMarkers();
         }
     }
+
+    /// <summary>[F9] Renkler temaya göre seçilir (koyu temada hazır C++ renkleri okunmuyordu).</summary>
+    private void ApplyHighlighting() =>
+        Editor.SyntaxHighlighting = EditorHighlighting.For(ActualThemeVariant == ThemeVariant.Dark);
 
     private void OnEditorTextChanged(object? sender, EventArgs e)
     {

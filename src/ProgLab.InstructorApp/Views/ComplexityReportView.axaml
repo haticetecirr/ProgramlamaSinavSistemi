@@ -33,13 +33,19 @@
         <ListBox ItemsSource="{Binding Rows}" SelectedItem="{Binding SelectedRow}" AutomationProperties.Name="Kod değerlendirme satırları">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:CodingReportRow">
+              <!-- [F9] Hücreler arasında boşluk; kesilen metnin tamamı ipucunda. -->
               <Grid ColumnDefinitions="2*,60,*,70,*,*,90">
-                <TextBlock Text="{Binding Student}" TextTrimming="CharacterEllipsis" />
+                <Grid.Styles>
+                  <Style Selector="TextBlock">
+                    <Setter Property="Margin" Value="0,0,8,0" />
+                  </Style>
+                </Grid.Styles>
+                <TextBlock Text="{Binding Student}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Student}" />
                 <TextBlock Grid.Column="1" Text="{Binding Question}" />
-                <TextBlock Grid.Column="2" Text="{Binding CompileText}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Text="{Binding CompileText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding CompileText}" />
                 <TextBlock Grid.Column="3" Text="{Binding TestText}" />
-                <TextBlock Grid.Column="4" Text="{Binding TimeText}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="5" Text="{Binding SpaceText}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="4" Text="{Binding TimeText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding TimeDetail}" />
+                <TextBlock Grid.Column="5" Text="{Binding SpaceText}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SpaceDetail}" />
                 <TextBlock Grid.Column="6" Text="{Binding ScoreText}" FontWeight="SemiBold" />
               </Grid>
             </DataTemplate>

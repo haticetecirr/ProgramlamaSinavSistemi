@@ -64,7 +64,14 @@ public sealed partial class QuestionBankViewModel(ApiClient api, Action<int?> op
     [ObservableProperty]
     private string? _statusMessage = initialMessage;
 
-    public string PageText => $"Sayfa {Page} / {Math.Max(1, (int)Math.Ceiling(Total / (double)PageSize))} · {Total} soru";
+    /// <summary>[F9] İlk liste gelene kadar "0 soru" yerine "Yükleniyor…" yazılır (ekran kontrolünde yanıltıcıydı).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PageText))]
+    private bool _hasLoaded;
+
+    public string PageText => HasLoaded
+        ? $"Sayfa {Page} / {Math.Max(1, (int)Math.Ceiling(Total / (double)PageSize))} · {Total} soru"
+        : "Yükleniyor…";
 
     public bool IsConfirmingDelete => PendingDelete is not null;
 
@@ -275,6 +282,7 @@ public sealed partial class QuestionBankViewModel(ApiClient api, Action<int?> op
         }
 
         Total = result.Total;
+        HasLoaded = true;
     }
 
     private async Task RunAsync(Func<Task> action, bool clearMessages = true)

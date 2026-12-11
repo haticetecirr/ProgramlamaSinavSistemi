@@ -53,6 +53,7 @@ public sealed partial class ExamEditorViewModel : ObservableObject
     {
         _api = api;
         _examId = examId;
+        _examLoaded = examId is null; // yeni sınavda yüklenecek soru yok
         _onClosed = onClosed;
         Questions.CollectionChanged += (_, _) => OnPropertyChanged(nameof(TotalText));
     }
@@ -135,7 +136,12 @@ public sealed partial class ExamEditorViewModel : ObservableObject
         ? "Sınav şimdi başlayacak ve süresi işlemeye başlayacak. Yayınlandıktan sonra sınav ve soruları değiştirilemez. Devam edilsin mi?"
         : "Ödev şubeye dağıtılacak ve başlangıç saatinde kendiliğinden açılacak. Yayınlandıktan sonra ödev ve soruları değiştirilemez. Devam edilsin mi?";
 
-    public string TotalText => $"{Questions.Count} soru · Toplam {Questions.Sum(q => q.Points ?? 0):0.##} puan";
+    /// <summary>[F9] Kayıtlı sınavın soruları gelene kadar "0 soru" yerine "Yükleniyor…" yazılır.</summary>
+    private bool _examLoaded;
+
+    public string TotalText => _examLoaded
+        ? $"{Questions.Count} soru · Toplam {Questions.Sum(q => q.Points ?? 0):0.##} puan"
+        : "Yükleniyor…";
 
     [RelayCommand]
     private async Task LoadAsync() => await RunAsync(async () =>
@@ -311,6 +317,7 @@ public sealed partial class ExamEditorViewModel : ObservableObject
             Questions.Add(CreateRow(question.QuestionId, question.Title, DescribeExamQuestion(question), question.Points));
         }
 
+        _examLoaded = true;
         OnPropertyChanged(nameof(TotalText));
     }
 

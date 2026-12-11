@@ -95,7 +95,7 @@ Tam test sayıları için son çalıştırma: bkz. `final-durumu.md` F8 bölüm�
 ## 5. Sınırlar (raporun "sonuç" bölümünde dürüstçe belirtin)
 
 - **Sınıf ortamında deneme yapılmadı.** FT-18 sunucu ve 60 sanal öğrenci aynı bilgisayarda çalıştırılarak yapıldı; WiFi gecikmesi ve gerçek öğrenci bilgisayarları kapsanmadı. Tasarımın F8 kabul ölçütü ("sınıf ortamında çoklu öğrenciyle kodlu sınav tamamlanır") ancak laboratuvarda denenince karşılanmış sayılır: [laboratuvar-deneme-listesi.md](laboratuvar-deneme-listesi.md).
-- **O(n) ile O(n log n) ayrımı güvenilir değil;** aradaki fark ölçüm gürültüsü kadar. Yanlış sınıflamada eğitmen kararı ile düzeltilir.
+- **O(n) ile O(n log n) ayrımı güvenilir değil;** aradaki fark ölçüm gürültüsü kadar (8'er tekrarlı ölçümde O(n) çözümün birim maliyet artışı −%4,5…+%6,3, O(n log n) birleştirme sıralamasınınki %0,2…%6,7; aralıklar örtüşüyor). Bu yüzden F9'da ikisi puanlamada aynı aile sayılır: O(n) beklenirken O(n log n) ölçülürse "uyumlu" kabul edilir (belirsizlik öğrencinin lehine). O(n²) gibi ayrılabilen sınıflar yine ayrılır; gerekirse eğitmen kararı ölçümün yerine geçer.
 - Ölçüm yalnızca geliştirme bilgisayarında kalibre edildi. Laboratuvar bilgisayarında `ComplexityCalibrationTests` bir kez elle çalıştırılmalı.
 - Çok yüklü sunucuda ölçüm bütçesi erken biterse O(1) çözüm de "Belirlenemedi" çıkabilir (F7 düzeltmesi). Öğrenci puan kaybetmez, eğitmen kararı gerekir.
 - Yük testi tek bilgisayarda yapıldı; ölçümler sıralı olduğundan 60 öğrenci aynı anda çalıştırınca karmaşıklık tahmini en geç ~1 dk sonra gelir.

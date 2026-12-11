@@ -14,6 +14,7 @@ public sealed class ReportViewModelTests
 
         Assert.Equal(["0–2", "2–4", "4–6", "6–8", "8–10"], chart.Labels);
         Assert.Equal([2d, 1d, 0d, 1d, 2d], chart.Values);
+        Assert.True(chart.Counts); // [F9] eksen tam sayı
     }
 
     [Fact]
@@ -44,7 +45,10 @@ public sealed class ReportViewModelTests
         var display = new CodingReportRow(row);
         Assert.Equal("Derlendi (1 uyarı)", display.CompileText);
         Assert.Equal("2/4", display.TestText);
-        Assert.Equal("O(1) (R² 0.98) ✓", display.TimeText.Replace(',', '.'));
+        // [F9] Liste hücresi kısa (R² yalnızca ipucunda ve ayrıntıda): uzun metin yanındaki sütuna taşıyordu.
+        Assert.Equal("O(1) ✓", display.TimeText);
+        Assert.Equal("O(1) (R² 0.98) ✓", display.TimeDetail.Replace(',', '.'));
+        Assert.Contains("Zaman karmaşıklığı: O(1) (R² 0.98) ✓", ComplexityReportViewModel.Describe(row, null).Replace(',', '.'));
         Assert.Equal("Belirlenemedi · karar bekliyor", display.SpaceText);
         Assert.Equal("5 (geçici)", display.ScoreText);
 
@@ -73,6 +77,8 @@ public sealed class ReportViewModelTests
         Assert.Contains("Belirlenemedi: zaman 0, bellek 1", vm.ComplexityText);
         Assert.Equal("6.5 (geçici)", vm.Students[1].ScoreText.Replace(',', '.'));
         Assert.Equal([50d], vm.QuestionChart!.Values);
+        Assert.False(vm.QuestionChart.Counts); // yüzde: kesirli değer olabilir
+        Assert.True(vm.DistributionChart!.Counts);
         Assert.Equal(["S1 zaman O(1)", "S1 bellek ?"], vm.DistributionChart!.Labels);
         Assert.Equal(2, vm.ScoreChart!.Values.Sum());
     }
