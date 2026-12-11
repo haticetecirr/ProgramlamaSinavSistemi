@@ -194,6 +194,16 @@ catch (Exception ex)
     throw;
 }
 
+// [F8] gcc yoksa sunucu yine açılır (şıklı/klasik sınavlar çalışır) ama kod soruları derlenemez: eğitmen sınavdan önce görsün.
+if (ExecutableLocator.Find(runnerOptions.GccPath) is { } gcc)
+{
+    app.Logger.LogInformation("C derleyicisi: {Gcc}", gcc);
+}
+else
+{
+    app.Logger.LogWarning("C derleyicisi (gcc) bulunamadı: {GccPath}. Kod soruları derlenemez; appsettings.Local.json içinde Runner:GccPath ayarını yapın.", runnerOptions.GccPath);
+}
+
 // İstek logu en dışta: hatalar yanıta çevrildikten sonra gerçek durum kodunu yazar (401'i 500 göstermez).
 app.UseSerilogRequestLogging();
 app.UseMiddleware<ApiExceptionMiddleware>();

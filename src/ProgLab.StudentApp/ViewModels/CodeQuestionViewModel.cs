@@ -156,8 +156,13 @@ public sealed partial class CodeQuestionViewModel : PaperQuestionViewModel
             var request = await _runs!.RunAsync(ExamQuestionId, CodeText);
             RunStatusText = request.QueuePosition > 0
                 ? $"Sırada: önünüzde {request.QueuePosition} çalıştırma var…"
-                : "Derleniyor, çalıştırılıyor ve karmaşıklık ölçülüyor (birkaç saniye sürebilir)…";
-            Show(await _runs.WaitAsync(request.RunId));
+                : "Derleniyor ve testler çalıştırılıyor…";
+            var run = await _runs.WaitAsync(request.RunId);
+            Show(run);
+            if (run.ComplexityPending)
+            {
+                _ = ShowComplexityWhenReadyAsync(run.Id);
+            }
         }
         catch (ApiException ex)
         {
@@ -174,8 +179,44 @@ public sealed partial class CodeQuestionViewModel : PaperQuestionViewModel
         }
     }
 
+    /// <summary>Ekrandaki sonucun çalıştırması; eski bir ölçümün sonucu yeni denemenin üstüne yazılmasın.</summary>
+    private long _shownRunId;
+
+    /// <summary>
+    /// [F8] Testler önce gösterilir; karmaşıklık ölçümü sırayla yapıldığından kalabalık sınıfta biraz sürebilir.
+    /// Öğrenci bu arada kod yazmaya ve yeniden çalıştırmaya devam edebilir.
+    /// </summary>
+    private async Task ShowComplexityWhenReadyAsync(long runId)
+    {
+        if (_runs is null)
+        {
+            return;
+        }
+
+        try
+        {
+            using var timeout = new CancellationTokenSource(ComplexityWaitLimit);
+            var run = await _runs.WaitForComplexityAsync(runId, timeout.Token);
+            if (_shownRunId == runId)
+            {
+                ComplexityText = DescribeComplexity(run);
+            }
+        }
+        catch (Exception e) when (e is ApiException or OperationCanceledException)
+        {
+            if (_shownRunId == runId)
+            {
+                ComplexityText = "Karmaşıklık sonucu alınamadı. Kodunuz testlerle değerlendirildi; tahmin yeniden çalıştırınca gelir.";
+            }
+        }
+    }
+
+    /// <summary>Karmaşıklık sonucunun en fazla bekleneceği süre (60 öğrencilik yük testinde son sonuç ~1 dk sürdü).</summary>
+    public static TimeSpan ComplexityWaitLimit { get; set; } = TimeSpan.FromMinutes(5);
+
     private void Show(StudentCodeRunDto run)
     {
+        _shownRunId = run.Id;
         RunsUsed = run.RunsUsed;
         Diagnostics.Clear();
         foreach (var d in run.Diagnostics)
@@ -206,6 +247,11 @@ public sealed partial class CodeQuestionViewModel : PaperQuestionViewModel
         {
             return $"Tahmini karmaşıklık — zaman: {CodeRunTexts.ComplexityEstimate(c.TimeStatus, c.TimeClass)}, " +
                    $"bellek: {CodeRunTexts.ComplexityEstimate(c.SpaceStatus, c.SpaceClass)}";
+        }
+
+        if (run.ComplexityPending)
+        {
+            return "Karmaşıklık ölçülüyor… Testler tamamlandı; tahmin birkaç saniye içinde burada görünecek.";
         }
 
         // Karmaşıklık yalnızca en az bir test geçtiyse ölçülür (hatalı çıktı veren programınki anlamlı değildir).

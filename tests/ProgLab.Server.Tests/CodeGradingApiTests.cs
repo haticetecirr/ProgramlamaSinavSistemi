@@ -53,7 +53,8 @@ public sealed class CodeGradingApiTests(MigratedDatabaseFixture fixture) : IClas
         {
             await using var db = fixture.CreateDbContext();
             var pending = await db.CodeRuns.AnyAsync(r => r.Answer!.SubmissionId == joined.SubmissionId
-                && (r.Status == RunStatus.Queued || r.Status == RunStatus.Running));
+                && (r.Status == RunStatus.Queued || r.Status == RunStatus.Running
+                    || (r.Status == RunStatus.Done && r.CompiledOk == true && r.ComplexityResult == null && r.TestResults.Any(t => t.Status == TestStatus.Ok))));
             if (!pending && await db.Submissions.AnyAsync(s => s.Id == joined.SubmissionId && s.TotalScore != null))
             {
                 return (joined.SubmissionId, api);
@@ -152,6 +153,80 @@ public sealed class CodeGradingApiTests(MigratedDatabaseFixture fixture) : IClas
         // Olmayan çalıştırma.
         var missing = await Assert.ThrowsAsync<ApiException>(() => instructor.DecideComplexityAsync(999_999, new ComplexityDecisionRequest(true, true)));
         Assert.Equal(ErrorCodes.CodeRunNotFound, missing.Code);
+    }
+
+    /// <summary>
+    /// [F8] Yük testinde bulundu: teslim anında resmi değerlendirme henüz bitmediyse kod sorusunun puanı geçici olmalı.
+    /// Önceden çalıştırma kaydı puanlamadan sonra yazıldığı için puan kesin 0 görünüyordu.
+    /// </summary>
+    [GccFact]
+    public async Task Submit_ScoreIsProvisional_WhileOfficialRunIsPending()
+    {
+        var examId = await PublishedExamAsync("F8 bekleyen");
+        var api = new ApiClient(fixture.Server.CreateClient(), new TokenStore());
+        await api.FirstLoginAsync(TestAccounts.StudentNumber(5), TestAccounts.StudentEmail(5), TestAccounts.StudentPassword);
+        var joined = await api.JoinExamAsync(examId);
+        var paper = await api.GetPaperAsync(examId);
+        await api.SaveAnswerAsync(joined.SubmissionId, paper.Questions.Single().ExamQuestionId, new SaveAnswerRequest(null, null, Square));
+
+        await api.SubmitAsync(joined.SubmissionId);
+
+        // Teslim yanıtı döndüğünde çalıştırma ya hâlâ bekliyordur (puan geçici) ya da bitmiştir (puan kesin).
+        await using var db = fixture.CreateDbContext();
+        var state = await db.Answers.Where(a => a.SubmissionId == joined.SubmissionId)
+            .Select(a => new
+            {
+                a.IsProvisional,
+                Run = db.CodeRuns.Where(r => r.AnswerId == a.Id && r.Kind == RunKind.Official).Select(r => (RunStatus?)r.Status).SingleOrDefault()
+            })
+            .SingleAsync();
+        Assert.NotNull(state.Run);
+        if (state.Run is RunStatus.Queued or RunStatus.Running)
+        {
+            Assert.True(state.IsProvisional);
+        }
+
+        // Değerlendirme bitince puan kesinleşir.
+        var instructor = await TestAccounts.InstructorAsync(fixture.Server);
+        var deadline = DateTime.UtcNow.AddSeconds(120);
+        while (true)
+        {
+            var detail = await instructor.GetSubmissionDetailAsync(joined.SubmissionId);
+            if (!detail.IsProvisional)
+            {
+                Assert.Equal(10m, detail.TotalScore);
+                break;
+            }
+
+            Assert.True(DateTime.UtcNow < deadline, "Resmi değerlendirme zamanında bitmedi.");
+            await Task.Delay(200);
+        }
+    }
+
+    /// <summary>[F8] Testler geçti ama ölçüm sonucu yazılamadı (ör. ölçüm sırasında sunucu kapandı): eğitmen yine karar verir.</summary>
+    [GccFact]
+    public async Task Decision_CreatesResult_WhenMeasurementWasLost()
+    {
+        var examId = await PublishedExamAsync("F8 kayıp ölçüm");
+        var (submissionId, _) = await SubmitAsync(examId, 6, Square);
+        var instructor = await TestAccounts.InstructorAsync(fixture.Server);
+        var runId = (await instructor.GetSubmissionDetailAsync(submissionId)).Questions.Single().Coding!.OfficialRunId!.Value;
+
+        await using (var db = fixture.CreateDbContext())
+        {
+            await db.ComplexityMeasurements.Where(m => m.CodeRunId == runId).ExecuteDeleteAsync();
+            await db.ComplexityResults.Where(c => c.CodeRunId == runId).ExecuteDeleteAsync();
+        }
+
+        var run = await instructor.GetCodeRunAsync(runId);
+        Assert.True(run.ComplexityPending);
+
+        var decided = await instructor.DecideComplexityAsync(runId, new ComplexityDecisionRequest(true, true));
+        Assert.Equal(new ComplexityDecisionResponse(10m, false, 10m), decided);
+
+        var complexity = (await instructor.GetCodeRunAsync(runId)).Complexity!;
+        Assert.Equal(ComplexityStatus.Undetermined, complexity.TimeStatus);
+        Assert.Equal(true, complexity.InstructorTimeDecision);
     }
 
     [GccFact]

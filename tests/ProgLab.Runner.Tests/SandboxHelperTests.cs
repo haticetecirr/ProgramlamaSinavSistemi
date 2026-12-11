@@ -5,6 +5,39 @@ namespace ProgLab.Runner.Tests;
 
 public sealed class SandboxHelperTests
 {
+    private static readonly string Ping = Path.Combine(Environment.SystemDirectory, "PING.EXE");
+
+    // [F8] İşlemci kullanmadan bekleyen program (ping 1 sn aralıkla bekler), duvar saati sınırını geçse de süre aşımı sayılmaz:
+    // yüklü bilgisayarda hesap yapmayan programa haksız TLE verilmesin.
+    [Fact]
+    public async Task IdleProgram_OverWallLimit_IsNotTimedOut_WhenCpuIsLow()
+    {
+        if (!OperatingSystem.IsWindows() || !File.Exists(Ping)) return;
+
+        var result = await new WindowsJobSandbox().RunAsync(
+            new SandboxRequest(Ping, ["-n", "3", "127.0.0.1"], Path.GetTempPath(), []),
+            new ExecutionLimits(TimeLimitMs: 500, MemoryLimitKb: 256 * 1024, WallClockGraceMs: 500));
+
+        Assert.False(result.TimedOut, $"Süre: {result.ElapsedMs} ms, işlemci: {result.CpuTimeMs} ms, çıkış {result.ExitCode}");
+        Assert.Equal(0, result.ExitCode);
+        Assert.True(result.ElapsedMs > 1000, $"Süre: {result.ElapsedMs} ms");
+    }
+
+    // Hiç bitmeyen bekleme yine kesilir: en geç sınırın WallClockHardCapFactor katında.
+    [Fact]
+    public async Task IdleProgram_IsTimedOut_AtHardCap()
+    {
+        if (!OperatingSystem.IsWindows() || !File.Exists(Ping)) return;
+
+        var result = await new WindowsJobSandbox().RunAsync(
+            new SandboxRequest(Ping, ["-n", "60", "127.0.0.1"], Path.GetTempPath(), []),
+            new ExecutionLimits(TimeLimitMs: 300, MemoryLimitKb: 256 * 1024, WallClockGraceMs: 200));
+
+        Assert.True(result.TimedOut);
+        var cap = 500 * WindowsJobSandbox.WallClockHardCapFactor;
+        Assert.InRange(result.ElapsedMs, cap - 100, cap + 5000);
+    }
+
     [Fact]
     public async Task Measurement_WaitsForRunningJobs_AndBlocksNewOnes()
     {

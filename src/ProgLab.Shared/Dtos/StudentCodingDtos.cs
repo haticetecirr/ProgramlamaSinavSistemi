@@ -53,7 +53,8 @@ public sealed record StudentCodeRunDto(
     IReadOnlyList<StudentTestResultDto> Tests,
     int? MaxRuns,
     int RunsUsed,
-    StudentComplexityDto? Complexity = null);
+    StudentComplexityDto? Complexity = null,
+    bool ComplexityPending = false);
 
 /// <summary>
 /// [F5] Öğrencinin gördüğü karmaşıklık tahmini: yalnızca tahmin edilen sınıflar (sınıf boşsa "Belirlenemedi").
@@ -118,7 +119,8 @@ public sealed record CodeRunDto(
     DateTimeOffset? FinishedAt,
     IReadOnlyList<CodeDiagnosticDto> Diagnostics,
     IReadOnlyList<TestResultDto> Tests,
-    ComplexityResultDto? Complexity = null);
+    ComplexityResultDto? Complexity = null,
+    bool ComplexityPending = false);
 
 /// <summary>[FİNAL] Çalıştırma bitti bildirimi; yalnızca çalıştırmayı isteyen öğrenciye gider.</summary>
 public sealed record CodeRunFinishedEvent(long RunId, int ExamQuestionId, RunStatus Status);

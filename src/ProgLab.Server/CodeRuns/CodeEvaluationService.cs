@@ -112,8 +112,20 @@ public sealed class CodeEvaluationService(
 
         var completed = await EvaluateAsync(run, question, ct);
 
-        await FinishAsync(run, completed ? RunStatus.Done : RunStatus.Failed, ct);
+        // Test geçtiyse çalıştırma ölçümden önce kapatıldı (bkz. EvaluateAsync); burada yalnızca kalanlar kapanır.
+        if (run.Status == RunStatus.Running)
+        {
+            await FinishAsync(run, completed ? RunStatus.Done : RunStatus.Failed, ct);
+        }
     }
+
+    /// <summary>
+    /// [F8] Ölçüm henüz bitmedi mi? Çalıştırma testlerden hemen sonra "bitti" olur; en az bir test geçtiyse karmaşıklık
+    /// sonradan eklenir. Sunucu ölçüm sırasında kapanırsa bu durum kalıcı olur; istemci bir süre sonra beklemeyi bırakır,
+    /// eğitmen kararıyla (resmi değerlendirmede) puan yine kesinleşebilir.
+    /// </summary>
+    public static bool IsComplexityPending(CodeRun run) =>
+        run is { Status: RunStatus.Done, CompiledOk: true, ComplexityResult: null } && run.TestResults.Any(t => t.Status == TestStatus.Ok);
 
     /// <summary>Beklenmeyen hata: öğrenci sonsuza dek beklemesin, çalıştırma hatalı olarak kapanır.</summary>
     public async Task MarkFailedAsync(long runId, CancellationToken ct)
@@ -155,7 +167,8 @@ public sealed class CodeEvaluationService(
         var c = run.ComplexityResult;
         return new StudentCodeRunDto(run.Id, run.Kind, run.Status, run.ScanRejected, run.CompiledOk, run.CompilerOutput,
             ToDiagnostics(run), tests, run.Answer.Submission.Exam!.MaxCodeRuns, used,
-            c is null ? null : new StudentComplexityDto(c.TimeStatus, c.TimeClass, c.SpaceStatus, c.SpaceClass));
+            c is null ? null : new StudentComplexityDto(c.TimeStatus, c.TimeClass, c.SpaceStatus, c.SpaceClass),
+            IsComplexityPending(run));
     }
 
     /// <summary>Eğitmen için tam sonuç: kod, gizli testler dahil tüm sonuçlar.</summary>
@@ -176,7 +189,8 @@ public sealed class CodeEvaluationService(
             .ToList();
 
         return new CodeRunDto(run.Id, run.AnswerId, run.Kind, run.Status, run.CodeSnapshot, run.ScanRejected, run.CompiledOk,
-            run.CompilerOutput, run.RequestedAt, run.StartedAt, run.FinishedAt, ToDiagnostics(run), tests, ToComplexityDto(run));
+            run.CompilerOutput, run.RequestedAt, run.StartedAt, run.FinishedAt, ToDiagnostics(run), tests, ToComplexityDto(run),
+            IsComplexityPending(run));
     }
 
     private static ComplexityResultDto? ToComplexityDto(CodeRun run)
@@ -258,7 +272,11 @@ public sealed class CodeEvaluationService(
         slot.Dispose();
         if (run.TestResults.Any(t => t.Status == TestStatus.Ok))
         {
+            // [F8] K6 kararı: ölçümler sırayla yapıldığı için 60 öğrenci aynı anda çalıştırınca sonuncusu testleri ~1 dk sonra
+            // görüyordu. Derleme ve test sonuçları önce kaydedilip bildirilir; karmaşıklık ölçüm bitince ayrıca eklenir.
+            await FinishAsync(run, RunStatus.Done, ct);
             await AddComplexityAsync(run, question, compile.ExecutablePath!, work.Path, ct);
+            await FinishComplexityAsync(run, ct);
         }
 
         return true;
@@ -415,6 +433,75 @@ public sealed class CodeEvaluationService(
             var submission = await db.Submissions.SingleAsync(s => s.Id == submissionId, ct);
 
             // Ödev yeniden açıldıysa (öğrenci teslimden sonra düzenledi) puan bir sonraki teslimde hesaplanır.
+            if (submission.Status != SubmissionStatus.InProgress)
+            {
+                await grading.GradeSubmissionAsync(submission, ct);
+                await db.SaveChangesAsync(ct);
+            }
+        }
+
+        await transaction.CommitAsync(ct);
+        await notifier.CodeRunFinishedAsync(studentId, finished);
+    }
+
+    /// <summary>
+    /// [F8] Ölçüm sonucunu kaydeder; resmi değerlendirmede gönderim aynı işlemde yeniden puanlanır (geçici puan kesinleşir
+    /// veya "Belirlenemedi" ise eğitmen kararına kalır). Öğrenciye ikinci kez <c>CodeRunFinished</c> gider.
+    /// </summary>
+    private async Task FinishComplexityAsync(CodeRun run, CancellationToken ct)
+    {
+        if (run.ComplexityResult is not { } result)
+        {
+            return;
+        }
+
+        var measurements = run.Measurements.ToList();
+        var submissionId = run.Answer!.SubmissionId;
+        var studentId = run.Answer.Submission!.StudentId;
+        var finished = new CodeRunFinishedEvent(run.Id, run.Answer.ExamQuestionId, RunStatus.Done);
+
+        // Çalıştırma önceki adımda kaydedildi (resmi değerlendirmede izleyici de temizlendi): sonuç yeni satırlar olarak eklenir.
+        db.ChangeTracker.Clear();
+        result.CodeRunId = run.Id;
+        result.CodeRun = null;
+        foreach (var m in measurements)
+        {
+            m.CodeRunId = run.Id;
+            m.CodeRun = null;
+            m.BenchmarkInput = null;
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        if (run.Kind == RunKind.Official)
+        {
+            await db.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM submissions WHERE id = {submissionId} FOR UPDATE", ct);
+        }
+
+        // Eğitmen ölçüm sürerken karar verdiyse satır zaten vardır: ölçülen değerler yazılır, karar korunur.
+        var existing = await db.ComplexityResults.SingleOrDefaultAsync(c => c.CodeRunId == run.Id, ct);
+        if (existing is null)
+        {
+            db.ComplexityResults.Add(result);
+        }
+        else
+        {
+            existing.TimeClass = result.TimeClass;
+            existing.TimeFitR2 = result.TimeFitR2;
+            existing.TimeStatus = result.TimeStatus;
+            existing.TimeMatches = result.TimeMatches;
+            existing.SpaceClass = result.SpaceClass;
+            existing.SpaceFitR2 = result.SpaceFitR2;
+            existing.SpaceStatus = result.SpaceStatus;
+            existing.SpaceMatches = result.SpaceMatches;
+        }
+
+        db.ComplexityMeasurements.AddRange(measurements);
+        await db.SaveChangesAsync(ct);
+
+        if (run.Kind == RunKind.Official)
+        {
+            db.ChangeTracker.Clear();
+            var submission = await db.Submissions.SingleAsync(s => s.Id == submissionId, ct);
             if (submission.Status != SubmissionStatus.InProgress)
             {
                 await grading.GradeSubmissionAsync(submission, ct);

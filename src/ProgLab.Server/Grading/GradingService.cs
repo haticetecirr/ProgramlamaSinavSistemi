@@ -154,8 +154,25 @@ public sealed class GradingService(AppDbContext db, IEnumerable<IGrader> graders
             throw NotDecidable("Bu cevap için daha yeni bir resmi değerlendirme var; kararı onun için verin.");
         }
 
-        var result = await db.ComplexityResults.SingleOrDefaultAsync(c => c.CodeRunId == runId, ct)
-            ?? throw NotDecidable("Bu çalıştırmada karmaşıklık ölçülmedi (değerlendirme bitmedi ya da hiç test geçmedi).");
+        var result = await db.ComplexityResults.SingleOrDefaultAsync(c => c.CodeRunId == runId, ct);
+        if (result is null)
+        {
+            // [F8] Testler geçti ama ölçüm sonucu yok (ölçüm sırasında sunucu kapandı): eğitmen yine karar verebilsin.
+            var measurable = await db.CodeRuns.AnyAsync(r => r.Id == runId && r.Status == RunStatus.Done && r.CompiledOk == true
+                && r.TestResults.Any(t => t.Status == TestStatus.Ok), ct);
+            if (!measurable)
+            {
+                throw NotDecidable("Bu çalıştırmada karmaşıklık ölçülmedi (değerlendirme bitmedi ya da hiç test geçmedi).");
+            }
+
+            result = new ComplexityResult
+            {
+                CodeRunId = runId,
+                TimeStatus = ComplexityStatus.Undetermined,
+                SpaceStatus = ComplexityStatus.Undetermined
+            };
+            db.ComplexityResults.Add(result);
+        }
 
         var submission = await db.Submissions.Include(s => s.Student).SingleAsync(s => s.Id == target.SubmissionId, ct);
         var answer = await db.Answers.SingleAsync(a => a.Id == target.AnswerId, ct);

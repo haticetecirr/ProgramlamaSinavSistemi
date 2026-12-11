@@ -54,7 +54,9 @@ public sealed class ReportApiTests(MigratedDatabaseFixture fixture) : IClassFixt
         {
             await using var db = fixture.CreateDbContext();
             var pending = await db.CodeRuns.AnyAsync(r => r.Answer!.Submission!.ExamId == examId
-                && (r.Status == RunStatus.Queued || r.Status == RunStatus.Running));
+                && (r.Status == RunStatus.Queued || r.Status == RunStatus.Running))
+                || await db.CodeRuns.AnyAsync(r => r.Answer!.Submission!.ExamId == examId && r.Status == RunStatus.Done && r.CompiledOk == true
+                && r.ComplexityResult == null && r.TestResults.Any(t => t.Status == TestStatus.Ok));
             var unscored = await db.Submissions.AnyAsync(s => s.ExamId == examId && s.Status != SubmissionStatus.InProgress && s.TotalScore == null);
             if (!pending && !unscored) return;
             Assert.True(DateTime.UtcNow < deadline, "Resmi değerlendirme zamanında bitmedi.");

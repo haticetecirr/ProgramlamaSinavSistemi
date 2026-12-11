@@ -16,7 +16,11 @@ public sealed class OfficialRunScheduler(AppDbContext db, CodeRunQueue queue)
 {
     private readonly List<CodeRun> _created = [];
 
-    /// <summary>Çağıranın işlemi içinde çalışır; kaydetmek çağıranın işidir.</summary>
+    /// <summary>
+    /// Çağıranın işlemi içinde çalışır. Çalıştırmalar hemen yazılır (işlem henüz onaylanmaz): ardından gelen puanlama
+    /// bekleyen resmi değerlendirmeyi görmeli ve kod sorusunun puanını geçici işaretlemelidir. [F8] Önceden yazılmadığı için
+    /// puanlama çalıştırmayı göremiyor, kod sorusuna kesin 0 veriyordu (sonuç gelince düzeliyordu).
+    /// </summary>
     public async Task AddForSubmissionAsync(long submissionId, CancellationToken ct)
     {
         var answers = await db.Answers
@@ -32,6 +36,11 @@ public sealed class OfficialRunScheduler(AppDbContext db, CodeRunQueue queue)
             var run = NewRun(answer.Id, RunKind.Official, answer.CodeText!, now);
             db.CodeRuns.Add(run);
             _created.Add(run);
+        }
+
+        if (answers.Count > 0)
+        {
+            await db.SaveChangesAsync(ct);
         }
     }
 

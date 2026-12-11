@@ -80,6 +80,18 @@ public sealed class WindowsJobSandbox : IProcessSandbox
         {
             var wallLimit = limits.TimeLimitMs + limits.WallClockGraceMs;
             var signaled = WaitHandle.WaitAny([exited, cancellationToken.WaitHandle], wallLimit);
+
+            // [F8] Duvar saati doldu ama program sınır kadar işlemci kullanmadıysa hesap yapmıyordur: bilgisayar yüklü
+            // (60 öğrencilik yük testi, virüs tarayıcısının yeni .exe'yi taraması) ya da program bekliyor. Yük yüzünden
+            // haksız "süre aşımı" verilmesin diye beklenmeye devam edilir. Sonsuz döngü işlemci sınırına (job) takılır;
+            // hiç hesap yapmadan bekleyen program da en geç WallClockHardCapFactor × sınır sonunda kesilir.
+            var hardCap = (long)wallLimit * WallClockHardCapFactor;
+            while (signaled == WaitHandle.WaitTimeout && stopwatch.ElapsedMilliseconds < hardCap && CpuMs(processHandle) < limits.TimeLimitMs)
+            {
+                var remaining = (int)Math.Clamp(hardCap - stopwatch.ElapsedMilliseconds, 1, 250);
+                signaled = WaitHandle.WaitAny([exited, cancellationToken.WaitHandle], remaining);
+            }
+
             if (signaled != 0)
             {
                 timedOut = signaled == WaitHandle.WaitTimeout;
@@ -122,7 +134,9 @@ public sealed class WindowsJobSandbox : IProcessSandbox
             errReader.IsCompletedSuccessfully ? errReader.Result : [],
             stopwatch.Elapsed.TotalMilliseconds,
             peakKb,
-            timedOut || stopwatch.Elapsed.TotalMilliseconds > limits.TimeLimitMs,
+            // [F8] Bitmiş programın süresi işlemci süresiyle değerlendirilir (ölçülebiliyorsa): yüklü bilgisayarda süreç
+            // başlatma ve sıra bekleme duvar saatini uzatır, ama öğrencinin programı daha yavaş değildir.
+            timedOut || (cpuMs ?? stopwatch.Elapsed.TotalMilliseconds) > limits.TimeLimitMs,
             memoryExceeded,
             outputExceeded,
             cpuMs);
@@ -279,6 +293,12 @@ public sealed class WindowsJobSandbox : IProcessSandbox
     /// <summary>
     /// Döngü sayacının hızı (sabit hızlı TSC). Bir kez, bu iş parçacığı 50 ms meşgul edilip Stopwatch ile karşılaştırılarak bulunur.
     /// </summary>
+    /// <summary>[F8] Duvar saatinin kesin üst sınırı: süre sınırının (pay dahil) bu kadar katı.</summary>
+    public const int WallClockHardCapFactor = 4;
+
+    private static double CpuMs(Native.SafeKernelHandle process) =>
+        Native.QueryProcessCycleTime(process, out var cycles) ? cycles / CyclesPerMs.Value : double.MaxValue;
+
     private static readonly Lazy<double> CyclesPerMs = new(() =>
     {
         var thread = Native.GetCurrentThread();

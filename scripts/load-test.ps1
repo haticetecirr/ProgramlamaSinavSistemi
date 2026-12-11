@@ -6,7 +6,8 @@ param(
     [int]$Students = 60,
     [int]$Seconds = 60,
     [int]$Interval = 10,
-    [string]$Psql = "C:\Program Files\PostgreSQL\18\bin\psql.exe"
+    [string]$Psql = "C:\Program Files\PostgreSQL\18\bin\psql.exe",
+    [string]$Gcc = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -17,6 +18,12 @@ $localSettings = Join-Path $serverDir "appsettings.Local.json"
 if (-not (Test-Path $localSettings)) { throw "$localSettings not found. Run scripts\setup-local-db.ps1 first." }
 if (-not (Test-Path $Psql)) { throw "psql was not found: $Psql. Pass it with -Psql." }
 if (curl.exe -k -s --max-time 2 https://127.0.0.1:5000/api/health) { throw "Port 5000 is in use: stop the running ProgLab server first." }
+
+# [F8] FT-18 gercek derleme yapar: gcc testlerdeki sirayla aranir (PROGLAB_GCC, PATH, bilinen klasorler).
+if (-not $Gcc) { $Gcc = $env:PROGLAB_GCC }
+if (-not $Gcc) { $found = Get-Command gcc -ErrorAction SilentlyContinue; if ($found) { $Gcc = $found.Source } }
+if (-not $Gcc) { $Gcc = @("C:\msys64\ucrt64\bin\gcc.exe", "C:\msys64\mingw64\bin\gcc.exe", "C:\MinGW\bin\gcc.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1 }
+if (-not $Gcc -or -not (Test-Path $Gcc)) { throw "gcc was not found. Pass it with -Gcc." }
 
 $settings = Get-Content $localSettings -Raw -Encoding UTF8 | ConvertFrom-Json
 $schema = "t_load_" + [guid]::NewGuid().ToString("N")
@@ -56,6 +63,8 @@ try {
     $env:Server__CertificatePath = Join-Path $work "server.pfx"
     $env:ExamLogs__Directory = Join-Path $work "logs"
     $env:Discovery__Enabled = "false"
+    $env:Runner__GccPath = $Gcc
+    $env:Runner__WorkRoot = Join-Path $work "runs"
     $server = Start-Process (Join-Path $serverDir "bin\Release\net10.0\ProgLab.Server.exe") -WorkingDirectory $work -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $work "server.out") -RedirectStandardError (Join-Path $work "server.err")
 
     $ready = $false
@@ -73,7 +82,7 @@ try {
     Get-ChildItem $work -Filter "server.*" | Select-String -Pattern "Exception:|PostgresException|\[ERR\]|\[FTL\]| ERR | fail:" | Select-Object -First 6 | ForEach-Object { $_.Line }
 } finally {
     foreach ($name in "ASPNETCORE_ENVIRONMENT", "ConnectionStrings__Default", "Seed__InstructorTemporaryPassword", "Jwt__SigningKey",
-        "RateLimiting__AuthPermitPerMinute", "Server__CertificatePath", "ExamLogs__Directory", "Discovery__Enabled", "PROGLAB_LOAD_INSTRUCTOR_PASSWORD") {
+        "RateLimiting__AuthPermitPerMinute", "Server__CertificatePath", "ExamLogs__Directory", "Discovery__Enabled", "Runner__GccPath", "Runner__WorkRoot", "PROGLAB_LOAD_INSTRUCTOR_PASSWORD") {
         Remove-Item "Env:\$name" -ErrorAction SilentlyContinue
     }
     if ($server -and -not $server.HasExited) { Stop-Process -Id $server.Id -Force -Confirm:$false }

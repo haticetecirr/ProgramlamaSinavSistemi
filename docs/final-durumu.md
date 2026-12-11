@@ -370,3 +370,30 @@ Program giderek büyüyen girdilerle (n = 16, 32, 64 …) çalıştırılır. S�
 - **Ekranlar ve grafikler göz ile denetlenmedi.** Grafiklerin çizimi (ScottPlot) otomatik testlerle denenmedi; yalnızca grafiklere giden veri test edildi.
 - n–süre grafiğinde yalnızca ölçülen noktalar var; tasarımdaki "uyan model eğrisi" çizilmedi (model katsayıları veritabanında saklanmıyor).
 - Raporlar dosya olarak dışa aktarılamıyor (K10).
+
+## F8 — Entegrasyon ve teslim (2026-12-11)
+
+**FT-18 (60 öğrenci aynı anda "Çalıştır"):** geçti. Sistem çökmedi, 60 çalıştırmanın hepsi tamamlandı, öğrenciye kuyruk sırası gösterildi (en büyük 40). Ayrıntılı sayılar [final-rapor-calisma-notlari.md](final-rapor-calisma-notlari.md) bölüm 4'te.
+
+- Test sonucu öğrenciye ortalama 15,7 sn, en geç 42,1 sn içinde ulaştı (kuyrukta bekleme dahil). Derleme ve test işleminin kendisi %95 1,4 sn.
+- Karmaşıklık tahmini ortalama 29,1 sn, en geç 55,7 sn içinde ulaştı.
+- Teslimden sonra resmi değerlendirmeler 3 sn'de bitti; 60 puanın hepsi doğru.
+
+**Değişiklikler:**
+
+- **K6 — "Testler önce gelsin":** derleme ve test sonuçları kaydedilip hemen öğrenciye gönderilir. Karmaşıklık ölçüm bitince ayrıca gelir; öğrenci ekranında bu arada "Karmaşıklık ölçülüyor…" yazar. Öğrenci beklerken yeniden çalıştırabilir. Resmi değerlendirmede puan ölçüm bitene dek "geçici"dir.
+- Ölçüm sonucu yazılamadıysa (ör. sunucu ölçüm sırasında kapandı) eğitmen yine karar verebilir; sistem "Belirlenemedi" kaydı açar.
+- **Hata düzeltmesi:** teslimde resmi değerlendirme veritabanına yazılmadan puan hesaplanıyordu; bekleyen kod "kesin" puan alıyordu. Düzeltildi, test eklendi.
+- **Hata düzeltmesi:** süre sınırı artık bitmiş program için işlemci süresiyle değerlendirilir. Yüklü bilgisayarda bekleme yüzünden doğru programa "süre aşımı" verilmiyor. İşlemci kullanmadan bekleyen program en geç sınırın 4 katında kesilir. Tam test çalıştırmasında bu yüzden bir kez başarısız olan FT-08 testi bu hatayı göstermişti.
+- Sunucu açılışta kullandığı C derleyicisini yazar; gcc bulunamazsa uyarı verir.
+- README'ye gcc kurulum adımı (MSYS2) ve `Runner:GccPath` ayarı eklendi; yük testi betiği gcc'yi kendisi bulur.
+- Final raporu için çalışma notları: [final-rapor-calisma-notlari.md](final-rapor-calisma-notlari.md).
+
+**Doğrulama:** 0 hata, 0 uyarı. Son iki tam çalıştırmada 693 testin hepsi geçti (sunucu 585, Runner 108), 1 elle çalıştırılan kalibrasyon testi atlandı.
+
+- O(n)'i O(1) beklenen soruda "uyumsuz" bulan test, yüklü makinede bir kez O(n log n) tahmin etti. Ölçüm bu iki sınıfı güvenilir ayıramıyor; test artık ikisini de kabul ediyor, "uyumsuz" kararını yine denetliyor.
+
+**Açık kalanlar:**
+
+- **Sınıf ortamında gerçek bilgisayarlarla deneme yapılmadı.** Yük testi tek bilgisayarda yapıldı; WiFi ve öğrenci bilgisayarları kapsanmadı. [Deneme listesi](laboratuvar-deneme-listesi.md) laboratuvarda uygulanmalı.
+- Final ekranları göz ile denetlenmedi.

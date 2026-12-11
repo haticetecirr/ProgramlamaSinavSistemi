@@ -2,7 +2,7 @@
 
 Yerel ağda çalışan masaüstü sınav platformu. C#, .NET 10, Avalonia UI, ASP.NET Core ve PostgreSQL ile geliştirilir.
 
-Şu anki durum: **Final — F7 (kod değerlendirme ve sınıf raporları)**. Vize `v1.0-vize` etiketindedir ve tüm vize özellikleri çalışır; final ilerleyişi [final durumu](docs/final-durumu.md) belgesindedir. Gerçek laboratuvar denemesi için [deneme listesine](docs/laboratuvar-deneme-listesi.md) bakın.
+Şu anki durum: **Final — F8 (entegrasyon, 60 öğrencilik yük testi ve teslim)**. Vize `v1.0-vize` etiketindedir ve tüm vize özellikleri çalışır; final ilerleyişi [final durumu](docs/final-durumu.md) belgesindedir. Gerçek laboratuvar denemesi için [deneme listesine](docs/laboratuvar-deneme-listesi.md) bakın.
 
 ## Projeler
 
@@ -49,8 +49,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish.ps1
    powershell -NoProfile -ExecutionPolicy Bypass -File Server\scripts\firewall-windows.ps1
    ```
 
-5. `Server\ProgLab.Server.exe` dosyasını **kendi klasöründen** çalıştırın (çift tıklama yeterli). Açılışta tablolar ve demo verisi oluşur, açık kaldığı sürece sınav sürer.
-6. `InstructorApp\ProgLab.InstructorApp.exe` ile `egitmen` kullanıcısıyla girin. İlk parola `appsettings.Local.json` içindeki `Seed:InstructorTemporaryPassword` değeridir; ilk girişte değiştirilir. Ana sayfadaki sunucu adresini not edin.
+5. **[Final] Kod soruları için C derleyicisi (gcc)** kurun. Önerilen: [MSYS2](https://www.msys2.org/) kurup MSYS2 UCRT64 penceresinde `pacman -S mingw-w64-ucrt-x86_64-gcc` çalıştırmak (gcc `C:\msys64\ucrt64\bin\gcc.exe` olur). gcc `PATH`'te değilse `Server\appsettings.Local.json` dosyasına şu bölümü ekleyin (örnek: `appsettings.Local.example.json`):
+
+   ```json
+   "Runner": { "GccPath": "C:\\msys64\\ucrt64\\bin\\gcc.exe" }
+   ```
+
+   Sunucu açılışta logda `C derleyicisi: ...` satırını yazar; gcc bulunamazsa uyarı verir. gcc yoksa şıklı ve klasik sınavlar yine çalışır, yalnızca kod soruları derlenemez. Sınavdan önce soru formunda **Doğrula** ile bir kod sorusunu deneyin.
+6. `Server\ProgLab.Server.exe` dosyasını **kendi klasöründen** çalıştırın (çift tıklama yeterli). Açılışta tablolar ve demo verisi oluşur, açık kaldığı sürece sınav sürer.
+7. `InstructorApp\ProgLab.InstructorApp.exe` ile `egitmen` kullanıcısıyla girin. İlk parola `appsettings.Local.json` içindeki `Seed:InstructorTemporaryPassword` değeridir; ilk girişte değiştirilir. Ana sayfadaki sunucu adresini not edin.
 
 ### 3. Öğrenci bilgisayarları
 
@@ -70,7 +77,7 @@ Tam deneme adımları: [docs/laboratuvar-deneme-listesi.md](docs/laboratuvar-den
 
 ## Yük testi
 
-60 sanal öğrenciyle katılım, cevap kaydı ve teslimi ölçer. Geçici bir sunucu ve geçici veritabanı şeması kullanır, gerçek veriye dokunmaz. Önce çalışan sunucuyu kapatın.
+60 sanal öğrenciyle katılım, cevap kaydı ve teslimi ölçer. [Final] FT-18: sınavda bir kod sorusu da vardır; 60 öğrenci aynı anda "Çalıştır"a basar ve kuyrukta bekleme, işlem süresi ve sonucun gelme süresi raporlanır (gcc gerekir; `-Gcc` ile yol verilebilir). Geçici bir sunucu ve geçici veritabanı şeması kullanır, gerçek veriye dokunmaz. Önce çalışan sunucuyu kapatın.
 
 ```bash
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\load-test.ps1

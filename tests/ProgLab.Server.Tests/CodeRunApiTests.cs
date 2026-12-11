@@ -289,7 +289,9 @@ public sealed class CodeRunApiTests(MigratedDatabaseFixture fixture) : IClassFix
         {
             await using var db = fixture.CreateDbContext();
             var pending = await db.CodeRuns.AnyAsync(r => r.Answer!.Submission!.ExamId == examId && r.Kind == RunKind.Official
-                && (r.Status == RunStatus.Queued || r.Status == RunStatus.Running));
+                && (r.Status == RunStatus.Queued || r.Status == RunStatus.Running))
+                || await db.CodeRuns.AnyAsync(r => r.Answer!.Submission!.ExamId == examId && r.Status == RunStatus.Done && r.CompiledOk == true
+                && r.ComplexityResult == null && r.TestResults.Any(t => t.Status == TestStatus.Ok));
             var scores = await db.Submissions.Where(s => s.ExamId == examId && s.TotalScore != null)
                 .ToDictionaryAsync(s => s.Id, s => s.TotalScore!.Value);
             // Çalıştırmanın bitişi ve yeniden puanlama aynı işlemde kaydedilir; bekleyen yoksa puanlar kesindir.
