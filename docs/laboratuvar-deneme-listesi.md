@@ -57,3 +57,27 @@ Takılınan yerler: ........
 `scripts\load-test.ps1` sunucuyla aynı bilgisayarda çalışır, yani WiFi gecikmesini ölçmez. Tasarım dokümanına göre asıl darboğaz WiFi'dir. Laboratuvarda öğrenci sayısı kadar gerçek bilgisayarla denerseniz gözleminizi yazın.
 
 Gözlem: ........
+
+## 5. Final: kod sorusu denemesi (final isteri 9)
+
+Final isterindeki "sınıf ortamında çoklu öğrenciyle deneme" için. Bölüm 1'deki hazırlık yeterli; öğrenci bilgisayarlarına gcc kurmak gerekmez (kod eğitmen bilgisayarında derlenir).
+
+Hazırlık: Eğitmen soru bankasında bir kod sorusu hazırlar (en az 2 test case, biri gizli; beklenen zaman ve bellek karmaşıklığı seçili) ve **Doğrula** ile örnek çözümü dener. Sonra bir şıklı, bir klasik ve bu kod sorusuyla sınav yayınlar. En az iki öğrenci (A ve B) katılır.
+
+| # | Adım | Beklenen | Sonuç |
+|---|---|---|---|
+| 1 | Eğitmen kod sorusunda **Doğrula**'ya basar | Testler geçer; ölçülen zaman ve bellek karmaşıklığı beklenenle birlikte yazılır | |
+| 2 | A ve B sınavı açar | Şıklı, klasik ve kod sorusu aynı sınavda, soru listesinden geçilerek görünür | |
+| 3 | A kod editörüne yazar | Anahtar kelimeler, metinler, sayılar ve yorumlar koyu zeminde okunur renklerde | |
+| 4 | A'nın kodunda noktalı virgül eksik, **Çalıştır** | Hatalı satır kırmızı zeminle işaretlenir, derleyici mesajı listede görünür | |
+| 5 | A kodu düzeltir, **Çalıştır** | Önce açık testlerin sonuçları gelir; birkaç saniye sonra karmaşıklık tahmini eklenir. Gizli testler yalnızca teslimden sonra çalışır | |
+| 6 | A ve B **aynı anda** deneme yapar | İkisinin de sonucu gelir; biri diğerini engellemez | |
+| 7 | B sonsuz döngülü kod dener | Test "Süre aşımı (TLE)" olur; öğrenci uygulaması donmaz, sonraki denemeler çalışır | |
+| 8 | Deneme hakkı sınırlı sınavda hakkı bitirin | "Deneme hakkı: x / y kaldı" görünür; derlenemeyen deneme haktan düşmez; hak bitince yeni deneme yapılamaz, teslim edilebilir | |
+| 9 | A ve B teslim eder | Eğitmen **Sonuçlar**'da toplam puanı görür; kod puanı birkaç saniye "geçici" görünebilir | |
+| 10 | **Kod raporu** | Her öğrenci için derleme, test, zaman, bellek ve puan; satır seçilince n–süre ve n–bellek grafikleri | |
+| 11 | **Cevapları aç**, kod sorusunda zaman kararını değiştirip **Kararı kaydet** | Puan yeniden hesaplanır, kesinleşir | |
+| 12 | **Sınıf raporu** | Ortalama, öğrenci başına doğru sayısı, süre, bellek ve karmaşıklık uyumu; grafiklerde öğrenci sayısı tam sayı | |
+| 13 | **Loglar** | Teslim satırları görünür | |
+
+Not: O(n) ile O(n log n) ölçümle güvenilir ayrılamaz; biri beklenirken diğeri ölçülürse "uyumlu" sayılır (bkz. final-durumu.md, F9).
