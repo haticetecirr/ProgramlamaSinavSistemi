@@ -91,6 +91,10 @@ namespace ProgLab.Server.Data.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("CodeText")
+                        .HasColumnType("text")
+                        .HasColumnName("code_text");
+
                     b.Property<int>("ExamQuestionId")
                         .HasColumnType("integer")
                         .HasColumnName("exam_question_id");
@@ -103,6 +107,12 @@ namespace ProgLab.Server.Data.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
                         .HasColumnName("graded_note");
+
+                    b.Property<bool>("IsProvisional")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_provisional");
 
                     b.Property<decimal?>("Score")
                         .HasPrecision(6, 2)
@@ -140,6 +150,46 @@ namespace ProgLab.Server.Data.Migrations
                         .HasDatabaseName("ix_answers_submission_id_exam_question_id");
 
                     b.ToTable("answers", (string)null);
+                });
+
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.BenchmarkInput", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("InputData")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("input_data");
+
+                    b.Property<int>("N")
+                        .HasColumnType("integer")
+                        .HasColumnName("n");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("question_id");
+
+                    b.Property<int>("Seed")
+                        .HasColumnType("integer")
+                        .HasColumnName("seed");
+
+                    b.HasKey("Id")
+                        .HasName("pk_benchmark_inputs");
+
+                    b.HasIndex("QuestionId", "N", "Seed")
+                        .IsUnique()
+                        .HasDatabaseName("ix_benchmark_inputs_question_id_n_seed");
+
+                    b.ToTable("benchmark_inputs", (string)null);
                 });
 
             modelBuilder.Entity("ProgLab.Server.Data.Entities.Category", b =>
@@ -231,6 +281,286 @@ namespace ProgLab.Server.Data.Migrations
                     b.ToTable("classic_answer_keys", (string)null);
                 });
 
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.CodeRun", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AnswerId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("answer_id");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasColumnType("character(64)")
+                        .HasColumnName("code_hash");
+
+                    b.Property<string>("CodeSnapshot")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code_snapshot");
+
+                    b.Property<bool?>("CompiledOk")
+                        .HasColumnType("boolean")
+                        .HasColumnName("compiled_ok");
+
+                    b.Property<string>("CompilerOutput")
+                        .HasColumnType("text")
+                        .HasColumnName("compiler_output");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<short>("Kind")
+                        .HasColumnType("smallint")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("requested_at");
+
+                    b.Property<bool>("ScanRejected")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("scan_rejected");
+
+                    b.Property<DateTimeOffset?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_code_runs");
+
+                    b.HasIndex("CodeHash")
+                        .HasDatabaseName("ix_code_runs_code_hash");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_code_runs_status");
+
+                    b.HasIndex("AnswerId", "Kind")
+                        .HasDatabaseName("ix_code_runs_answer_id_kind");
+
+                    b.ToTable("code_runs", (string)null);
+                });
+
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.CodingSpec", b =>
+                {
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("question_id");
+
+                    b.Property<short>("ExpectedSpaceComplexity")
+                        .HasColumnType("smallint")
+                        .HasColumnName("expected_space_complexity");
+
+                    b.Property<short>("ExpectedTimeComplexity")
+                        .HasColumnType("smallint")
+                        .HasColumnName("expected_time_complexity");
+
+                    b.Property<string>("InputFormat")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("input_format");
+
+                    b.Property<int>("MemoryLimitKb")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(262144)
+                        .HasColumnName("memory_limit_kb");
+
+                    b.Property<short?>("SpaceComplexityWeightPct")
+                        .HasColumnType("smallint")
+                        .HasColumnName("space_complexity_weight_pct");
+
+                    b.Property<string>("StarterCode")
+                        .HasColumnType("text")
+                        .HasColumnName("starter_code");
+
+                    b.Property<short?>("TestWeightPct")
+                        .HasColumnType("smallint")
+                        .HasColumnName("test_weight_pct");
+
+                    b.Property<short?>("TimeComplexityWeightPct")
+                        .HasColumnType("smallint")
+                        .HasColumnName("time_complexity_weight_pct");
+
+                    b.Property<int>("TimeLimitMs")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(2000)
+                        .HasColumnName("time_limit_ms");
+
+                    b.HasKey("QuestionId")
+                        .HasName("pk_coding_specs");
+
+                    b.ToTable("coding_specs", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_coding_specs_limits", "time_limit_ms > 0 AND memory_limit_kb > 0");
+
+                            t.HasCheckConstraint("ck_coding_specs_weights", "(test_weight_pct IS NULL AND time_complexity_weight_pct IS NULL AND space_complexity_weight_pct IS NULL) OR (test_weight_pct IS NOT NULL AND time_complexity_weight_pct IS NOT NULL AND space_complexity_weight_pct IS NOT NULL AND test_weight_pct >= 0 AND time_complexity_weight_pct >= 0 AND space_complexity_weight_pct >= 0 AND test_weight_pct + time_complexity_weight_pct + space_complexity_weight_pct = 100)");
+                        });
+                });
+
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.CompileDiagnostic", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CodeRunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("code_run_id");
+
+                    b.Property<int?>("Col")
+                        .HasColumnType("integer")
+                        .HasColumnName("col");
+
+                    b.Property<int?>("Line")
+                        .HasColumnType("integer")
+                        .HasColumnName("line");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("message");
+
+                    b.Property<short>("Severity")
+                        .HasColumnType("smallint")
+                        .HasColumnName("severity");
+
+                    b.HasKey("Id")
+                        .HasName("pk_compile_diagnostics");
+
+                    b.HasIndex("CodeRunId")
+                        .HasDatabaseName("ix_compile_diagnostics_code_run_id");
+
+                    b.ToTable("compile_diagnostics", (string)null);
+                });
+
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.ComplexityMeasurement", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("BenchmarkInputId")
+                        .HasColumnType("integer")
+                        .HasColumnName("benchmark_input_id");
+
+                    b.Property<long>("CodeRunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("code_run_id");
+
+                    b.Property<decimal?>("ExecTimeMs")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)")
+                        .HasColumnName("exec_time_ms");
+
+                    b.Property<int>("N")
+                        .HasColumnType("integer")
+                        .HasColumnName("n");
+
+                    b.Property<int?>("PeakMemoryKb")
+                        .HasColumnType("integer")
+                        .HasColumnName("peak_memory_kb");
+
+                    b.Property<short>("RepeatNo")
+                        .HasColumnType("smallint")
+                        .HasColumnName("repeat_no");
+
+                    b.Property<bool>("TimedOut")
+                        .HasColumnType("boolean")
+                        .HasColumnName("timed_out");
+
+                    b.HasKey("Id")
+                        .HasName("pk_complexity_measurements");
+
+                    b.HasIndex("BenchmarkInputId")
+                        .HasDatabaseName("ix_complexity_measurements_benchmark_input_id");
+
+                    b.HasIndex("CodeRunId", "N")
+                        .HasDatabaseName("ix_complexity_measurements_code_run_id_n");
+
+                    b.ToTable("complexity_measurements", (string)null);
+                });
+
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.ComplexityResult", b =>
+                {
+                    b.Property<long>("CodeRunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("code_run_id");
+
+                    b.Property<int?>("DecidedBy")
+                        .HasColumnType("integer")
+                        .HasColumnName("decided_by");
+
+                    b.Property<bool?>("InstructorSpaceDecision")
+                        .HasColumnType("boolean")
+                        .HasColumnName("instructor_space_decision");
+
+                    b.Property<bool?>("InstructorTimeDecision")
+                        .HasColumnType("boolean")
+                        .HasColumnName("instructor_time_decision");
+
+                    b.Property<short?>("SpaceClass")
+                        .HasColumnType("smallint")
+                        .HasColumnName("space_class");
+
+                    b.Property<decimal?>("SpaceFitR2")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("numeric(5,4)")
+                        .HasColumnName("space_fit_r2");
+
+                    b.Property<bool?>("SpaceMatches")
+                        .HasColumnType("boolean")
+                        .HasColumnName("space_matches");
+
+                    b.Property<short>("SpaceStatus")
+                        .HasColumnType("smallint")
+                        .HasColumnName("space_status");
+
+                    b.Property<short?>("TimeClass")
+                        .HasColumnType("smallint")
+                        .HasColumnName("time_class");
+
+                    b.Property<decimal?>("TimeFitR2")
+                        .HasPrecision(5, 4)
+                        .HasColumnType("numeric(5,4)")
+                        .HasColumnName("time_fit_r2");
+
+                    b.Property<bool?>("TimeMatches")
+                        .HasColumnType("boolean")
+                        .HasColumnName("time_matches");
+
+                    b.Property<short>("TimeStatus")
+                        .HasColumnType("smallint")
+                        .HasColumnName("time_status");
+
+                    b.HasKey("CodeRunId")
+                        .HasName("pk_complexity_results");
+
+                    b.HasIndex("DecidedBy")
+                        .HasDatabaseName("ix_complexity_results_decided_by");
+
+                    b.ToTable("complexity_results", (string)null);
+                });
+
             modelBuilder.Entity("ProgLab.Server.Data.Entities.Exam", b =>
                 {
                     b.Property<int>("Id")
@@ -271,6 +601,10 @@ namespace ProgLab.Server.Data.Migrations
                     b.Property<short>("Kind")
                         .HasColumnType("smallint")
                         .HasColumnName("kind");
+
+                    b.Property<int?>("MaxCodeRuns")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_code_runs");
 
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone")
@@ -321,6 +655,8 @@ namespace ProgLab.Server.Data.Migrations
                     b.ToTable("exams", null, t =>
                         {
                             t.HasCheckConstraint("ck_exams_duration", "kind <> 1 OR (duration_minutes IS NOT NULL AND duration_minutes > 0)");
+
+                            t.HasCheckConstraint("ck_exams_max_code_runs", "max_code_runs IS NULL OR max_code_runs > 0");
 
                             t.HasCheckConstraint("ck_exams_published_has_times", "status = 1 OR (starts_at IS NOT NULL AND ends_at IS NOT NULL)");
 
@@ -625,6 +961,107 @@ namespace ProgLab.Server.Data.Migrations
                     b.ToTable("submissions", (string)null);
                 });
 
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.TestCase", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ExpectedOutput")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("expected_output");
+
+                    b.Property<string>("InputData")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("input_data");
+
+                    b.Property<bool>("IsHidden")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_hidden");
+
+                    b.Property<short>("OrderNo")
+                        .HasColumnType("smallint")
+                        .HasColumnName("order_no");
+
+                    b.Property<int>("QuestionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("question_id");
+
+                    b.Property<decimal>("Weight")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(1m)
+                        .HasColumnName("weight");
+
+                    b.HasKey("Id")
+                        .HasName("pk_test_cases");
+
+                    b.HasIndex("QuestionId", "OrderNo")
+                        .IsUnique()
+                        .HasDatabaseName("ix_test_cases_question_id_order_no");
+
+                    b.ToTable("test_cases", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_test_cases_weight", "weight > 0");
+                        });
+                });
+
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.TestResult", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("ActualOutput")
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)")
+                        .HasColumnName("actual_output");
+
+                    b.Property<long>("CodeRunId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("code_run_id");
+
+                    b.Property<decimal?>("ExecTimeMs")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)")
+                        .HasColumnName("exec_time_ms");
+
+                    b.Property<int?>("PeakMemoryKb")
+                        .HasColumnType("integer")
+                        .HasColumnName("peak_memory_kb");
+
+                    b.Property<short>("Status")
+                        .HasColumnType("smallint")
+                        .HasColumnName("status");
+
+                    b.Property<int>("TestCaseId")
+                        .HasColumnType("integer")
+                        .HasColumnName("test_case_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_test_results");
+
+                    b.HasIndex("TestCaseId")
+                        .HasDatabaseName("ix_test_results_test_case_id");
+
+                    b.HasIndex("CodeRunId", "TestCaseId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_test_results_code_run_id_test_case_id");
+
+                    b.ToTable("test_results", (string)null);
+                });
+
             modelBuilder.Entity("ProgLab.Server.Data.Entities.User", b =>
                 {
                     b.Property<int>("Id")
@@ -756,6 +1193,18 @@ namespace ProgLab.Server.Data.Migrations
                     b.Navigation("Submission");
                 });
 
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.BenchmarkInput", b =>
+                {
+                    b.HasOne("ProgLab.Server.Data.Entities.Question", "Question")
+                        .WithMany()
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_benchmark_inputs_questions_question_id");
+
+                    b.Navigation("Question");
+                });
+
             modelBuilder.Entity("ProgLab.Server.Data.Entities.Category", b =>
                 {
                     b.HasOne("ProgLab.Server.Data.Entities.Category", "Parent")
@@ -798,6 +1247,83 @@ namespace ProgLab.Server.Data.Migrations
                         .HasConstraintName("fk_classic_answer_keys_questions_question_id");
 
                     b.Navigation("Question");
+                });
+
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.CodeRun", b =>
+                {
+                    b.HasOne("ProgLab.Server.Data.Entities.Answer", "Answer")
+                        .WithMany()
+                        .HasForeignKey("AnswerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_code_runs_answers_answer_id");
+
+                    b.Navigation("Answer");
+                });
+
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.CodingSpec", b =>
+                {
+                    b.HasOne("ProgLab.Server.Data.Entities.Question", "Question")
+                        .WithOne("CodingSpec")
+                        .HasForeignKey("ProgLab.Server.Data.Entities.CodingSpec", "QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_coding_specs_questions_question_id");
+
+                    b.Navigation("Question");
+                });
+
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.CompileDiagnostic", b =>
+                {
+                    b.HasOne("ProgLab.Server.Data.Entities.CodeRun", "CodeRun")
+                        .WithMany("Diagnostics")
+                        .HasForeignKey("CodeRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_compile_diagnostics_code_runs_code_run_id");
+
+                    b.Navigation("CodeRun");
+                });
+
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.ComplexityMeasurement", b =>
+                {
+                    b.HasOne("ProgLab.Server.Data.Entities.BenchmarkInput", "BenchmarkInput")
+                        .WithMany()
+                        .HasForeignKey("BenchmarkInputId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_complexity_measurements_benchmark_inputs_benchmark_input_id");
+
+                    b.HasOne("ProgLab.Server.Data.Entities.CodeRun", "CodeRun")
+                        .WithMany("Measurements")
+                        .HasForeignKey("CodeRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_complexity_measurements_code_runs_code_run_id");
+
+                    b.Navigation("BenchmarkInput");
+
+                    b.Navigation("CodeRun");
+                });
+
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.ComplexityResult", b =>
+                {
+                    b.HasOne("ProgLab.Server.Data.Entities.CodeRun", "CodeRun")
+                        .WithOne("ComplexityResult")
+                        .HasForeignKey("ProgLab.Server.Data.Entities.ComplexityResult", "CodeRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_complexity_results_code_runs_code_run_id");
+
+                    b.HasOne("ProgLab.Server.Data.Entities.User", "Decider")
+                        .WithMany()
+                        .HasForeignKey("DecidedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_complexity_results_users_decided_by");
+
+                    b.Navigation("CodeRun");
+
+                    b.Navigation("Decider");
                 });
 
             modelBuilder.Entity("ProgLab.Server.Data.Entities.Exam", b =>
@@ -916,6 +1442,50 @@ namespace ProgLab.Server.Data.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.TestCase", b =>
+                {
+                    b.HasOne("ProgLab.Server.Data.Entities.Question", "Question")
+                        .WithMany("TestCases")
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_test_cases_questions_question_id");
+
+                    b.Navigation("Question");
+                });
+
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.TestResult", b =>
+                {
+                    b.HasOne("ProgLab.Server.Data.Entities.CodeRun", "CodeRun")
+                        .WithMany("TestResults")
+                        .HasForeignKey("CodeRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_test_results_code_runs_code_run_id");
+
+                    b.HasOne("ProgLab.Server.Data.Entities.TestCase", "TestCase")
+                        .WithMany()
+                        .HasForeignKey("TestCaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_test_results_test_cases_test_case_id");
+
+                    b.Navigation("CodeRun");
+
+                    b.Navigation("TestCase");
+                });
+
+            modelBuilder.Entity("ProgLab.Server.Data.Entities.CodeRun", b =>
+                {
+                    b.Navigation("ComplexityResult");
+
+                    b.Navigation("Diagnostics");
+
+                    b.Navigation("Measurements");
+
+                    b.Navigation("TestResults");
+                });
+
             modelBuilder.Entity("ProgLab.Server.Data.Entities.Exam", b =>
                 {
                     b.Navigation("Questions");
@@ -925,7 +1495,11 @@ namespace ProgLab.Server.Data.Migrations
                 {
                     b.Navigation("AnswerKeys");
 
+                    b.Navigation("CodingSpec");
+
                     b.Navigation("Options");
+
+                    b.Navigation("TestCases");
                 });
 
             modelBuilder.Entity("ProgLab.Server.Data.Entities.SchoolClass", b =>

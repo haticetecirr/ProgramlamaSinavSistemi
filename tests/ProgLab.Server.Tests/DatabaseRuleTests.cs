@@ -304,6 +304,94 @@ public sealed class DatabaseRuleTests(MigratedDatabaseFixture fixture) : IClassF
         await db.SaveChangesAsync();
     }
 
+    // ---------- [FİNAL] kod soruları ----------
+
+    [Fact]
+    public async Task LockedQuestion_TestCaseChange_IsRejected()
+    {
+        await using var db = fixture.CreateDbContext();
+        var question = await NewLockedQuestionAsync(db);
+
+        db.TestCases.Add(new TestCase { QuestionId = question.Id, OrderNo = 1, InputData = "1", ExpectedOutput = "1" });
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task LockedQuestion_CodingSpecChange_IsRejected()
+    {
+        await using var db = fixture.CreateDbContext();
+        var question = await NewLockedQuestionAsync(db);
+
+        db.CodingSpecs.Add(NewCodingSpec(question.Id));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task CodingSpec_Defaults_AreStored()
+    {
+        await using var db = fixture.CreateDbContext();
+        var question = await NewMultipleChoiceQuestionAsync(db);
+        db.CodingSpecs.Add(NewCodingSpec(question.Id));
+        await db.SaveChangesAsync();
+
+        await using var verify = fixture.CreateDbContext();
+        var spec = await verify.CodingSpecs.SingleAsync(c => c.QuestionId == question.Id);
+        Assert.Equal(2000, spec.TimeLimitMs);
+        Assert.Equal(262144, spec.MemoryLimitKb);
+        Assert.Null(spec.TestWeightPct);
+    }
+
+    [Theory]
+    [InlineData((short)50, (short)30, (short)10)]   // toplam 90
+    [InlineData((short)60, (short)40, null)]        // bir ağırlık eksik
+    public async Task CodingSpec_InvalidWeights_AreRejected(short? test, short? time, short? space)
+    {
+        await using var db = fixture.CreateDbContext();
+        var question = await NewMultipleChoiceQuestionAsync(db);
+        var spec = NewCodingSpec(question.Id);
+        spec.TestWeightPct = test;
+        spec.TimeComplexityWeightPct = time;
+        spec.SpaceComplexityWeightPct = space;
+        db.CodingSpecs.Add(spec);
+
+        await AssertViolationAsync(db, CheckViolation, "ck_coding_specs_weights");
+    }
+
+    [Fact]
+    public async Task CodingSpec_WeightsSummingTo100_AreAllowed()
+    {
+        await using var db = fixture.CreateDbContext();
+        var question = await NewMultipleChoiceQuestionAsync(db);
+        var spec = NewCodingSpec(question.Id);
+        spec.TestWeightPct = 60;
+        spec.TimeComplexityWeightPct = 20;
+        spec.SpaceComplexityWeightPct = 20;
+        db.CodingSpecs.Add(spec);
+
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Exam_ZeroMaxCodeRuns_IsRejected()
+    {
+        await using var db = fixture.CreateDbContext();
+        var exam = await BuildExamAsync(db);
+        exam.MaxCodeRuns = 0;
+        db.Exams.Add(exam);
+
+        await AssertViolationAsync(db, CheckViolation, "ck_exams_max_code_runs");
+    }
+
+    private static CodingSpec NewCodingSpec(int questionId) => new()
+    {
+        QuestionId = questionId,
+        InputFormat = """{"template":"NIntegers","valueMin":-1000,"valueMax":1000}""",
+        ExpectedTimeComplexity = ComplexityClass.Linear,
+        ExpectedSpaceComplexity = ComplexityClass.Constant
+    };
+
     private static async Task AssertViolationAsync(AppDbContext db, string sqlState, string? constraintName)
     {
         var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());

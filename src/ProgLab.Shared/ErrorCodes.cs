@@ -84,6 +84,23 @@ public static class ErrorCodes
     public const string DuplicateOrderNo = "DUPLICATE_ORDER_NO";
     public const string ExamHasDeletedQuestion = "EXAM_HAS_DELETED_QUESTION";
 
+    // [FİNAL] F3: kod soruları ve test case'ler
+    public const string CodingSpecRequired = "CODING_SPEC_REQUIRED";
+    public const string InvalidCodingSpec = "INVALID_CODING_SPEC";
+    public const string NoTestCases = "NO_TEST_CASES";
+    public const string InvalidTestCase = "INVALID_TEST_CASE";
+    public const string TestCaseNotFound = "TEST_CASE_NOT_FOUND";
+    public const string QuestionLocked = "QUESTION_LOCKED";
+    public const string NotCodingQuestion = "NOT_CODING_QUESTION";
+    public const string CompilerUnavailable = "COMPILER_UNAVAILABLE";
+    public const string RunLimit = "RUN_LIMIT";
+    public const string RunInProgress = "RUN_IN_PROGRESS";
+    public const string CodeRunNotFound = "CODE_RUN_NOT_FOUND";
+
+    /// <summary>[F6] Karmaşıklık kararı ölçülmemiş (hiç test geçmemiş) veya resmi olmayan bir çalıştırma için istendi.</summary>
+    public const string ComplexityNotDecidable = "COMPLEXITY_NOT_DECIDABLE";
+    public const string InvalidMaxCodeRuns = "INVALID_MAX_CODE_RUNS";
+
     // Dokümanın hata tablosunda karşılığı olmayan durum için Aşama 8'de eklendi
     public const string SubmissionNotFound = "SUBMISSION_NOT_FOUND";
 }

@@ -27,7 +27,9 @@ public sealed record ResultRow(ExamResultRowDto Result, int TotalQuestions)
 
     public string CorrectText => Result.CorrectCount is { } correct ? $"{correct}/{TotalQuestions}" : "—";
 
-    public string ScoreText => Result.TotalScore?.ToString("0.##") ?? "—";
+    public string ScoreText => Result.TotalScore is { } score
+        ? Result.IsProvisional ? $"{score:0.##} (geçici)" : score.ToString("0.##")
+        : "—";
 }
 
 public enum ResultSort
@@ -39,7 +41,8 @@ public enum ResultSort
 }
 
 /// <summary>Öğrenci bazında sonuçlar; sınav sürerken de açılabilir.</summary>
-public sealed partial class ResultsViewModel(ApiClient api, int examId, Action<long> openSubmission, Action onBack) : ObservableObject
+public sealed partial class ResultsViewModel(ApiClient api, int examId, Action<long> openSubmission, Action onBack,
+    Action? openComplexityReport = null, Action? openClassReport = null) : ObservableObject
 {
     private static readonly CultureInfo Turkish = new("tr-TR");
 
@@ -130,6 +133,14 @@ public sealed partial class ResultsViewModel(ApiClient api, int examId, Action<l
 
     [RelayCommand]
     private void Back() => onBack();
+
+    /// <summary>[F7] Kod değerlendirme raporu.</summary>
+    [RelayCommand]
+    private void OpenComplexityReport() => openComplexityReport?.Invoke();
+
+    /// <summary>[F7] Sınıf raporu.</summary>
+    [RelayCommand]
+    private void OpenClassReport() => openClassReport?.Invoke();
 
     private void SelectSort(bool isSelected, ResultSort sort)
     {

@@ -54,6 +54,8 @@ public sealed class QuestionService(AppDbContext db)
         var question = await db.Questions.AsNoTracking()
             .Include(q => q.Options)
             .Include(q => q.AnswerKeys)
+            .Include(q => q.CodingSpec)
+            .Include(q => q.TestCases)
             .SingleOrDefaultAsync(q => q.Id == id, ct);
 
         return ToDto(question ?? throw NotFound());
@@ -91,6 +93,8 @@ public sealed class QuestionService(AppDbContext db)
         var question = await db.Questions
             .Include(q => q.Options)
             .Include(q => q.AnswerKeys)
+            .Include(q => q.CodingSpec)
+            .Include(q => q.TestCases)
             .SingleOrDefaultAsync(q => q.Id == id && q.IsCurrent && !q.IsDeleted, ct)
             ?? throw NotFound();
 
@@ -118,8 +122,15 @@ public sealed class QuestionService(AppDbContext db)
         question.UpdatedAt = DateTimeOffset.UtcNow;
 
         // Kilitli olmayan sorunun seçeneklerine bağlı cevap olamaz; alt satırlar güvenle yenilenir.
+        // [FİNAL] Test case'ler de öyle: sonuçları (test_results) yalnızca yayınlanmış, yani kilitli sorularda oluşur.
         db.QuestionOptions.RemoveRange(question.Options);
         db.ClassicAnswerKeys.RemoveRange(question.AnswerKeys);
+        db.TestCases.RemoveRange(question.TestCases);
+        if (question.CodingSpec is not null)
+        {
+            db.CodingSpecs.Remove(question.CodingSpec);
+        }
+
         await db.SaveChangesAsync(ct);
 
         ApplyContent(question, request);
@@ -167,8 +178,14 @@ public sealed class QuestionService(AppDbContext db)
         question.DefaultPoints = request.DefaultPoints;
         question.Options = [];
         question.AnswerKeys = [];
+        question.TestCases = [];
+        question.CodingSpec = null;
 
-        if (request.Type == QuestionType.MultipleChoice)
+        if (request.Type == QuestionType.Coding)
+        {
+            ApplyCodingContent(question, request.Coding!, request.TestCases!);
+        }
+        else if (request.Type == QuestionType.MultipleChoice)
         {
             question.Options = request.Options!
                 .Select((option, index) => new QuestionOption
@@ -186,6 +203,39 @@ public sealed class QuestionService(AppDbContext db)
                 .ToList();
         }
     }
+
+    /// <summary>[FİNAL] Kod sorusunun ayarları ve test case'leri; sıra numarası listedeki sıradır.</summary>
+    private static void ApplyCodingContent(Question question, CodingSpecInput coding, IReadOnlyList<TestCaseInput> testCases)
+    {
+        question.CodingSpec = new CodingSpec
+        {
+            StarterCode = string.IsNullOrWhiteSpace(coding.StarterCode) ? null : coding.StarterCode,
+            InputFormat = CodingQuestionRules.NormalizeInputFormat(coding.InputFormat),
+            ExpectedTimeComplexity = coding.ExpectedTimeComplexity,
+            ExpectedSpaceComplexity = coding.ExpectedSpaceComplexity,
+            TimeLimitMs = coding.TimeLimitMs,
+            MemoryLimitKb = coding.MemoryLimitKb,
+            TestWeightPct = coding.TestWeightPct,
+            TimeComplexityWeightPct = coding.TimeComplexityWeightPct,
+            SpaceComplexityWeightPct = coding.SpaceComplexityWeightPct
+        };
+        question.TestCases = testCases
+            .Select((t, index) => new TestCase
+            {
+                OrderNo = (short)(index + 1),
+                InputData = t.InputData,
+                ExpectedOutput = t.ExpectedOutput,
+                IsHidden = t.IsHidden,
+                Weight = t.Weight
+            })
+            .ToList();
+    }
+
+    internal static CodingSpecDto ToDto(CodingSpec s) => new(
+        s.StarterCode, s.InputFormat, s.ExpectedTimeComplexity, s.ExpectedSpaceComplexity,
+        s.TimeLimitMs, s.MemoryLimitKb, s.TestWeightPct, s.TimeComplexityWeightPct, s.SpaceComplexityWeightPct);
+
+    internal static TestCaseDto ToDto(TestCase t) => new(t.Id, t.OrderNo, t.InputData, t.ExpectedOutput, t.IsHidden, t.Weight);
 
     private async Task EnsureCategoryExistsAsync(int categoryId, CancellationToken ct)
     {
@@ -208,7 +258,9 @@ public sealed class QuestionService(AppDbContext db)
         q.IsLocked,
         q.IsDeleted,
         q.Options.OrderBy(o => o.OrderNo).Select(o => new InstructorOptionDto(o.Id, o.OrderNo, o.Text, o.IsCorrect)).ToList(),
-        q.AnswerKeys.OrderBy(k => k.Id).Select(k => new InstructorAnswerKeyDto(k.Id, k.AcceptedText)).ToList());
+        q.AnswerKeys.OrderBy(k => k.Id).Select(k => new InstructorAnswerKeyDto(k.Id, k.AcceptedText)).ToList(),
+        q.CodingSpec is null ? null : ToDto(q.CodingSpec),
+        q.Type == QuestionType.Coding ? q.TestCases.OrderBy(t => t.OrderNo).Select(ToDto).ToList() : null);
 
     private static ApiException NotFound() =>
         new(StatusCodes.Status404NotFound, ErrorCodes.QuestionNotFound, "Soru bulunamadı.");

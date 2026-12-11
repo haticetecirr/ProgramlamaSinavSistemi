@@ -90,11 +90,13 @@ public sealed class QuestionValidatorTests
     }
 
     [Fact]
-    public void CodingQuestion_IsRejected_InMidtermVersion()
+    public void CodingQuestion_WithoutSettings_IsRejected()
     {
+        // Vizede kod sorusu tümden reddediliyordu (UNSUPPORTED_QUESTION_TYPE). [FİNAL] F3'ten beri desteklenir,
+        // ama ayarları ve test case'leri olmadan kaydedilemez.
         var request = new SaveQuestionRequest(1, QuestionType.Coding, "Kod", "Metin", 10, null, null);
 
-        AssertRejected(request, ErrorCodes.UnsupportedQuestionType);
+        AssertRejected(request, ErrorCodes.CodingSpecRequired);
     }
 
     [Fact]

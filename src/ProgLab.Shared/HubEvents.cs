@@ -17,6 +17,9 @@ public static class HubEvents
     public const string SubmissionReceived = nameof(SubmissionReceived);
     public const string SecondDeviceWarning = nameof(SecondDeviceWarning);
 
+    /// <summary>[FİNAL] Kod çalıştırması bitti; yalnızca isteyen öğrenciye gider.</summary>
+    public const string CodeRunFinished = nameof(CodeRunFinished);
+
     /// <summary>
     /// Dokümanda yok, Aşama 6'da eklendi. Bağlantı kurulduğu an gruplara ekleme henüz bitmemiş olabilir;
     /// sunucu bunu ekleme bitince gönderir. İstemci listesini bundan sonra tazeler, böylece arada yayınlanan sınav kaçmaz.

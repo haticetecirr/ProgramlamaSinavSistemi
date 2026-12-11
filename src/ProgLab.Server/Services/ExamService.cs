@@ -247,7 +247,8 @@ public sealed class ExamService(
                 s.Status,
                 s.SubmittedAt,
                 s.ClientIp,
-                Answered = s.Answers.Count(a => a.SelectedOptionId != null || (a.TextAnswer != null && a.TextAnswer.Trim() != ""))
+                Answered = s.Answers.Count(a => a.SelectedOptionId != null || (a.TextAnswer != null && a.TextAnswer.Trim() != "")
+                    || (a.CodeText != null && a.CodeText.Trim() != ""))
             })
             .ToDictionaryAsync(s => s.StudentId, ct);
 
@@ -309,6 +310,7 @@ public sealed class ExamService(
             Kind = source.Kind,
             ClassId = source.ClassId,
             DurationMinutes = source.DurationMinutes,
+            MaxCodeRuns = source.MaxCodeRuns,
             // Sınavın zamanı yayınlamada belirlenir. Ödevin eski tarihleri yeni tarih girilene kadar yayınlanamaz.
             StartsAt = source.Kind == ExamKind.Assignment ? source.StartsAt : null,
             EndsAt = source.Kind == ExamKind.Assignment ? source.EndsAt : null,
@@ -331,6 +333,7 @@ public sealed class ExamService(
         exam.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
         exam.Kind = request.Kind;
         exam.ClassId = request.ClassId!.Value;
+        exam.MaxCodeRuns = request.MaxCodeRuns;
 
         if (request.Kind == ExamKind.Exam)
         {
@@ -403,7 +406,8 @@ public sealed class ExamService(
                 q.Question.Type,
                 q.Question.VersionNo,
                 q.Question.IsCurrent,
-                q.Question.IsDeleted)).ToList());
+                q.Question.IsDeleted)).ToList(),
+            e.MaxCodeRuns);
     }
 
     private static ApiException Unprocessable(string code, string title) =>

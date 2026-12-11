@@ -22,6 +22,8 @@
         <Button Content="Listeye dön" Command="{Binding BackCommand}" AutomationProperties.Name="Listeye dön" />
         <Button Content="Yenile" Command="{Binding LoadCommand}" AutomationProperties.Name="Yenile" />
         <Button Classes="accent" Content="Cevapları aç" Command="{Binding OpenSubmissionCommand}" AutomationProperties.Name="Cevapları aç" />
+        <Button Content="Kod raporu" Command="{Binding OpenComplexityReportCommand}" AutomationProperties.Name="Kod değerlendirme raporu" />
+        <Button Content="Sınıf raporu" Command="{Binding OpenClassReportCommand}" AutomationProperties.Name="Sınıf raporu" />
       </StackPanel>
     </StackPanel>
 

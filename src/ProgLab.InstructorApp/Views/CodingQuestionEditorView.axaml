@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ProgLab.InstructorApp.ViewModels"
+             x:Class="ProgLab.InstructorApp.Views.CodingQuestionEditorView"
+             x:DataType="vm:CodingQuestionEditorViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBox.code">
+      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Courier New, monospace" />
+      <Setter Property="AcceptsReturn" Value="True" />
+      <Setter Property="AcceptsTab" Value="True" />
+      <Setter Property="TextWrapping" Value="NoWrap" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="8">
+    <!-- Başlangıç kodu -->
+    <TextBlock Classes="section" Text="Başlangıç kodu" Margin="0,8,0,0" />
+    <TextBlock Text="Öğrencinin editöründe hazır gelen kod (isteğe bağlı)." Opacity="0.7" TextWrapping="Wrap" />
+    <TextBox Classes="code" Text="{Binding StarterCode}" MinHeight="110" AutomationProperties.Name="Başlangıç kodu" />
+
+    <!-- Karmaşıklık ve sınırlar -->
+    <TextBlock Classes="section" Text="Karmaşıklık ve sınırlar" Margin="0,8,0,0" />
+    <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto">
+      <TextBlock Text="Beklenen zaman karmaşıklığı" />
+      <ComboBox Grid.Row="1" HorizontalAlignment="Stretch" ItemsSource="{Binding ComplexityOptions}" SelectedItem="{Binding ExpectedTime}" AutomationProperties.Name="Beklenen zaman karmaşıklığı">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ComplexityOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <TextBlock Grid.Column="2" Text="Beklenen bellek karmaşıklığı" />
+      <ComboBox Grid.Row="1" Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding ComplexityOptions}" SelectedItem="{Binding ExpectedSpace}" AutomationProperties.Name="Beklenen bellek karmaşıklığı">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:ComplexityOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </Grid>
+
+    <TextBlock Text="Karmaşıklık ölçümü için girdi şablonu" />
+    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding InputTemplates}" SelectedItem="{Binding SelectedTemplate}" AutomationProperties.Name="Girdi şablonu">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:InputTemplateOption"><TextBlock Text="{Binding Label}" /></DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+    <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto" IsVisible="{Binding ShowValueRange}">
+      <TextBlock Text="Üretilecek en küçük değer" />
+      <NumericUpDown Grid.Row="1" Value="{Binding ValueMin}" Increment="1" FormatString="0" Minimum="-1000000000" Maximum="1000000000" AutomationProperties.Name="En küçük değer" />
+      <TextBlock Grid.Column="2" Text="Üretilecek en büyük değer" />
+      <NumericUpDown Grid.Row="1" Grid.Column="2" Value="{Binding ValueMax}" Increment="1" FormatString="0" Minimum="-1000000000" Maximum="1000000000" AutomationProperties.Name="En büyük değer" />
+    </Grid>
+
+    <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto">
+      <TextBlock Text="Süre sınırı (ms, test başına)" />
+      <NumericUpDown Grid.Row="1" Value="{Binding TimeLimitMs}" Minimum="100" Maximum="10000" Increment="100" FormatString="0" AutomationProperties.Name="Süre sınırı" />
+      <TextBlock Grid.Column="2" Text="Bellek sınırı (MB)" />
+      <NumericUpDown Grid.Row="1" Grid.Column="2" Value="{Binding MemoryLimitMb}" Minimum="16" Maximum="1024" Increment="16" FormatString="0" AutomationProperties.Name="Bellek sınırı" />
+    </Grid>
+
+    <!-- Puan ağırlıkları -->
+    <TextBlock Classes="section" Text="Puan ağırlıkları (%)" Margin="0,8,0,0" />
+    <StackPanel Orientation="Horizontal" Spacing="16">
+      <RadioButton GroupName="weights" Content="Varsayılan ağırlıklar" IsChecked="{Binding UseDefaultWeights}" AutomationProperties.Name="Varsayılan ağırlıklar" />
+      <RadioButton GroupName="weights" Content="Bu soruya özel" IsChecked="{Binding UseCustomWeights}" AutomationProperties.Name="Özel ağırlıklar" />
+    </StackPanel>
+    <Grid ColumnDefinitions="*,16,*,16,*" RowDefinitions="Auto,Auto" IsVisible="{Binding UseCustomWeights}">
+      <TextBlock Text="Testler" />
+      <NumericUpDown Grid.Row="1" Value="{Binding TestWeight}" Minimum="0" Maximum="100" Increment="5" FormatString="0" AutomationProperties.Name="Test ağırlığı" />
+      <TextBlock Grid.Column="2" Text="Zaman karmaşıklığı" />
+      <NumericUpDown Grid.Row="1" Grid.Column="2" Value="{Binding TimeWeight}" Minimum="0" Maximum="100" Increment="5" FormatString="0" AutomationProperties.Name="Zaman karmaşıklığı ağırlığı" />
+      <TextBlock Grid.Column="4" Text="Bellek karmaşıklığı" />
+      <NumericUpDown Grid.Row="1" Grid.Column="4" Value="{Binding SpaceWeight}" Minimum="0" Maximum="100" Increment="5" FormatString="0" AutomationProperties.Name="Bellek karmaşıklığı ağırlığı" />
+    </Grid>
+
+    <!-- Test case'ler -->
+    <TextBlock Classes="section" Text="Test case'ler" Margin="0,8,0,0" />
+    <TextBlock Text="Program girdiyi standart girdiden (stdin) okur, çıktıyı ekrana yazar. Satır sonu boşlukları ve sondaki boş satırlar karşılaştırmada yok sayılır. Gizli testlerin girdisi ve çıktısı öğrenciye gösterilmez." Opacity="0.7" TextWrapping="Wrap" />
+    <ItemsControl ItemsSource="{Binding TestCases}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:TestCaseRow">
+          <Border BorderBrush="#40808080" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,4">
+            <StackPanel Spacing="4">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Left" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Number, StringFormat='Test {0}'}" />
+                <Button DockPanel.Dock="Right" Content="Kaldır" Command="{Binding RemoveCommand}" AutomationProperties.Name="Test case'i kaldır" />
+                <StackPanel Orientation="Horizontal" Spacing="12" Margin="16,0" VerticalAlignment="Center">
+                  <CheckBox Content="Gizli" IsChecked="{Binding IsHidden}" AutomationProperties.Name="Gizli test" />
+                  <TextBlock Text="Ağırlık" VerticalAlignment="Center" />
+                  <NumericUpDown Width="130" Value="{Binding Weight}" Minimum="0.01" Maximum="999.99" Increment="1" FormatString="0.##" AutomationProperties.Name="Test ağırlığı" />
+                </StackPanel>
+              </DockPanel>
+              <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,Auto">
+                <TextBlock Text="Girdi (stdin)" Opacity="0.7" />
+                <TextBox Grid.Row="1" Classes="code" Text="{Binding InputData}" MinHeight="60" AutomationProperties.Name="Test girdisi" />
+                <TextBlock Grid.Column="2" Text="Beklenen çıktı" Opacity="0.7" />
+                <TextBox Grid.Row="1" Grid.Column="2" Classes="code" Text="{Binding ExpectedOutput}" MinHeight="60" AutomationProperties.Name="Beklenen çıktı" />
+              </Grid>
+              <TextBlock IsVisible="{Binding HasResult}" Text="{Binding ResultText}" TextWrapping="Wrap"
+                         Foreground="{Binding ResultIsOk, Converter={x:Static vm:ResultBrushConverter.Instance}}" />
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <Button Content="Test case ekle" Command="{Binding AddTestCaseCommand}" AutomationProperties.Name="Test case ekle" />
+
+    <!-- Örnek çözümle doğrulama -->
+    <TextBlock Classes="section" Text="Örnek çözümle doğrula" Margin="0,8,0,0" />
+    <TextBlock Text="Kaydetmeden önce doğru bir çözüm yazıp test case'leri sınayın; hatalı beklenen çıktı yayından önce görünür. Örnek çözüm kaydedilmez." Opacity="0.7" TextWrapping="Wrap" />
+    <TextBox Classes="code" Text="{Binding SolutionCode}" MinHeight="140" AutomationProperties.Name="Örnek çözüm" />
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <Button Content="Doğrula" Command="{Binding ValidateCommand}" AutomationProperties.Name="Örnek çözümle doğrula" />
+      <ProgressBar Width="120" IsIndeterminate="True" IsVisible="{Binding ValidateCommand.IsRunning}" />
+    </StackPanel>
+    <TextBlock IsVisible="{Binding HasValidationSummary}" Text="{Binding ValidationSummary}" TextWrapping="Wrap" FontWeight="SemiBold"
+               Foreground="{Binding ValidationPassed, Converter={x:Static vm:ResultBrushConverter.Instance}}" />
+    <ItemsControl ItemsSource="{Binding Diagnostics}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <TextBlock Text="{Binding}" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas, Courier New, monospace" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <ItemsControl ItemsSource="{Binding ComplexityResults}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Text="{Binding ComplexityNote}" Opacity="0.7" TextWrapping="Wrap" FontStyle="Italic" />
+  </StackPanel>
+</UserControl>

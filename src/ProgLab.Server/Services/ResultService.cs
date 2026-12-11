@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using ProgLab.Server.Data;
+using ProgLab.Server.Data.Entities;
 using ProgLab.Server.Errors;
+using ProgLab.Server.Grading;
 using ProgLab.Shared;
 using ProgLab.Shared.Dtos;
 using ProgLab.Shared.Enums;
@@ -8,7 +10,7 @@ using ProgLab.Shared.Enums;
 namespace ProgLab.Server.Services;
 
 /// <summary>Eğitmenin sonuç ekranları. Şubede olup katılmayan öğrenci de listede yer alır.</summary>
-public sealed class ResultService(AppDbContext db)
+public sealed class ResultService(AppDbContext db, CodingGrader codingGrader)
 {
     public async Task<ExamResultsDto> GetResultsAsync(int examId, CancellationToken ct)
     {
@@ -26,7 +28,8 @@ public sealed class ResultService(AppDbContext db)
                 s.Status,
                 s.SubmittedAt,
                 s.TotalScore,
-                Correct = s.Answers.Count(a => a.Score != null && a.Score == a.ExamQuestion!.Points)
+                Correct = s.Answers.Count(a => a.Score != null && a.Score == a.ExamQuestion!.Points),
+                Provisional = s.Answers.Any(a => a.IsProvisional)
             })
             .ToDictionaryAsync(s => s.StudentId, ct);
 
@@ -50,7 +53,8 @@ public sealed class ResultService(AppDbContext db)
                 submission?.Status,
                 isDone ? submission!.SubmittedAt : null,
                 isDone ? submission!.Correct : null,
-                isDone ? submission!.TotalScore : null);
+                isDone ? submission!.TotalScore : null,
+                isDone && submission!.Provisional);
         }).ToList();
 
         return new ExamResultsDto(exam.Id, exam.Title, exam.Status, points.Count, points.Sum(), rows);
@@ -72,14 +76,27 @@ public sealed class ResultService(AppDbContext db)
             .OrderBy(q => q.OrderNo)
             .Include(q => q.Question).ThenInclude(q => q!.Options)
             .Include(q => q.Question).ThenInclude(q => q!.AnswerKeys)
+            .Include(q => q.Question).ThenInclude(q => q!.TestCases)
+            .Include(q => q.Question).ThenInclude(q => q!.CodingSpec)
             .AsSplitQuery()
             .ToListAsync(ct);
+
+        var officialRuns = await LatestOfficialRunsAsync(submission.Answers.Select(a => a.Id).ToList(), ct);
 
         var items = questions.Select(q =>
         {
             var answer = submission.Answers.SingleOrDefault(a => a.ExamQuestionId == q.Id);
             var question = q.Question!;
             var isClassic = question.Type == QuestionType.Classic;
+
+            // [F6] Kod sorusu: cevap kodun kendisi; "doğru cevap" yerine değerlendirme ölçütleri gösterilir.
+            if (question.Type == QuestionType.Coding)
+            {
+                var run = answer is null ? null : officialRuns.GetValueOrDefault(answer.Id);
+                return new QuestionResultDto(q.Id, q.OrderNo, question.Type, question.Text, q.Points, answer?.Id, answer?.CodeText,
+                    CodingCriteria(question), answer?.Score, answer?.GradedBy, answer?.GradedNote, false,
+                    answer?.IsProvisional ?? false, CodingResult(question, run));
+            }
 
             string? OptionLabel(int? id) => question.Options.FirstOrDefault(o => o.Id == id) is { } option
                 ? $"{(char)('A' + option.OrderNo - 1)}) {option.Text}"
@@ -112,6 +129,46 @@ public sealed class ResultService(AppDbContext db)
             submission.Status == SubmissionStatus.InProgress ? null : submission.SubmittedAt,
             submission.Status == SubmissionStatus.InProgress ? null : submission.TotalScore,
             questions.Sum(q => q.Points),
-            items);
+            items,
+            submission.Status != SubmissionStatus.InProgress && submission.Answers.Any(a => a.IsProvisional));
+    }
+
+    private async Task<Dictionary<long, CodeRun>> LatestOfficialRunsAsync(List<long> answerIds, CancellationToken ct)
+    {
+        if (answerIds.Count == 0) return [];
+        var latestIds = await db.CodeRuns
+            .Where(r => answerIds.Contains(r.AnswerId) && r.Kind == RunKind.Official)
+            .GroupBy(r => r.AnswerId)
+            .Select(g => g.Max(r => r.Id))
+            .ToListAsync(ct);
+        return await db.CodeRuns.AsNoTracking()
+            .Where(r => latestIds.Contains(r.Id))
+            .Include(r => r.TestResults)
+            .Include(r => r.ComplexityResult)
+            .AsSplitQuery()
+            .ToDictionaryAsync(r => r.AnswerId, ct);
+    }
+
+    private static string CodingCriteria(Question question)
+    {
+        var spec = question.CodingSpec;
+        var hidden = question.TestCases.Count(t => t.IsHidden);
+        var expected = spec is null ? "" : $"; beklenen karmaşıklık: zaman {spec.ExpectedTimeComplexity.ToBigO()}, bellek {spec.ExpectedSpaceComplexity.ToBigO()}";
+        return $"{question.TestCases.Count} test case ({hidden} gizli){expected}";
+    }
+
+    private CodingResultDto CodingResult(Question question, CodeRun? run)
+    {
+        var weights = codingGrader.WeightsFor(question.CodingSpec);
+        var passed = run?.TestResults.Where(t => t.Status == TestStatus.Ok).Select(t => t.TestCaseId).ToHashSet() ?? [];
+        var c = run?.ComplexityResult;
+        var complexity = c is null
+            ? null
+            : new ComplexityResultDto(c.TimeStatus, c.TimeClass, c.TimeFitR2, c.TimeMatches, c.SpaceStatus, c.SpaceClass, c.SpaceFitR2,
+                c.SpaceMatches, question.CodingSpec?.ExpectedTimeComplexity, question.CodingSpec?.ExpectedSpaceComplexity,
+                c.InstructorTimeDecision, c.InstructorSpaceDecision, []);
+        return new CodingResultDto(run?.Id, run?.Status, run?.CompiledOk, run?.ScanRejected ?? false,
+            question.TestCases.Where(t => passed.Contains(t.Id)).Sum(t => t.Weight), question.TestCases.Sum(t => t.Weight),
+            weights.Test, weights.Time, weights.Space, complexity);
     }
 }

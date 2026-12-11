@@ -1,0 +1,83 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ProgLab.InstructorApp.ViewModels"
+             xmlns:sp="using:ScottPlot.Avalonia"
+             x:Class="ProgLab.InstructorApp.Views.ClassReportView"
+             x:DataType="vm:ClassReportViewModel">
+  <DockPanel Margin="16">
+    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8">
+      <TextBlock Classes="title" Text="{Binding Title}" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding SummaryText}" TextWrapping="Wrap" />
+      <TextBlock Text="{Binding ComplexityText}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,8,0,0">
+      <TextBlock Text="{Binding Note}" Opacity="0.7" TextWrapping="Wrap" />
+      <TextBlock Classes="error" Text="{Binding ErrorMessage}" IsVisible="{Binding ErrorMessage, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Sonuçlara dön" Command="{Binding BackCommand}" AutomationProperties.Name="Sonuçlara dön" />
+        <Button Content="Yenile" Command="{Binding LoadCommand}" AutomationProperties.Name="Yenile" />
+      </StackPanel>
+    </StackPanel>
+
+    <ScrollViewer>
+      <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+          <sp:AvaPlot x:Name="ScorePlot" Height="240" IsVisible="False" />
+          <sp:AvaPlot x:Name="QuestionPlot" Grid.Column="1" Height="240" IsVisible="False" />
+          <sp:AvaPlot x:Name="DistributionPlot" Grid.Column="2" Height="240" IsVisible="False" />
+        </Grid>
+
+        <TextBlock Classes="section" Text="Sorular" />
+        <Grid ColumnDefinitions="*,130,100,110,100" Margin="12,0" Opacity="0.7">
+          <TextBlock Text="Soru" />
+          <TextBlock Grid.Column="1" Text="Tür" />
+          <TextBlock Grid.Column="2" Text="Başarı" />
+          <TextBlock Grid.Column="3" Text="Ort. süre" />
+          <TextBlock Grid.Column="4" Text="Tepe bellek" />
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Questions}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ClassQuestionRow">
+              <Grid ColumnDefinitions="*,130,100,110,100" Margin="12,2">
+                <TextBlock Text="{Binding Heading}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Text="{Binding TypeText}" />
+                <TextBlock Grid.Column="2" Text="{Binding SuccessText}" />
+                <TextBlock Grid.Column="3" Text="{Binding TimeText}" />
+                <TextBlock Grid.Column="4" Text="{Binding MemoryText}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Classes="section" Text="Öğrenciler (teslim edenler)" />
+        <Grid ColumnDefinitions="110,*,90,60,90,100,100,130" Margin="12,0" Opacity="0.7">
+          <TextBlock Text="Öğrenci no" />
+          <TextBlock Grid.Column="1" Text="Ad soyad" />
+          <TextBlock Grid.Column="2" Text="Puan" />
+          <TextBlock Grid.Column="3" Text="Doğru" />
+          <TextBlock Grid.Column="4" Text="Test oranı" />
+          <TextBlock Grid.Column="5" Text="Ort. süre" />
+          <TextBlock Grid.Column="6" Text="Tepe bellek" />
+          <TextBlock Grid.Column="7" Text="Uyum zaman/bellek" />
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Students}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ClassStudentRow">
+              <Grid ColumnDefinitions="110,*,90,60,90,100,100,130" Margin="12,2">
+                <TextBlock Text="{Binding Username}" />
+                <TextBlock Grid.Column="1" Text="{Binding FullName}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Text="{Binding ScoreText}" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="3" Text="{Binding CorrectText}" />
+                <TextBlock Grid.Column="4" Text="{Binding TestText}" />
+                <TextBlock Grid.Column="5" Text="{Binding TimeText}" />
+                <TextBlock Grid.Column="6" Text="{Binding MemoryText}" />
+                <TextBlock Grid.Column="7" Text="{Binding ComplexityText}" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

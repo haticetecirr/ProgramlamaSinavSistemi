@@ -3,8 +3,8 @@ using ProgLab.Shared.Enums;
 
 namespace ProgLab.Server.Grading;
 
-/// <summary>Bir sorunun puanlama sonucu. Negatif puan yoktur.</summary>
-public readonly record struct GradeResult(decimal Score)
+/// <summary>Bir sorunun puanlama sonucu. Negatif puan yoktur. [F6] Geçici puan, eğitmen kararıyla kesinleşir.</summary>
+public readonly record struct GradeResult(decimal Score, bool IsProvisional = false)
 {
     public static GradeResult Full(decimal points) => new(points);
 

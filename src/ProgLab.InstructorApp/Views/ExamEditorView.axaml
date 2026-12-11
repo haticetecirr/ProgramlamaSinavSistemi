@@ -68,6 +68,11 @@
               <TimePicker SelectedTime="{Binding EndTime}" MinWidth="170" ClockIdentifier="24HourClock" AutomationProperties.Name="Bitiş saati" />
             </StackPanel>
           </StackPanel>
+
+          <!-- [FİNAL] Kod soruları -->
+          <TextBlock Text="Kod sorusu deneme hakkı (soru başına)" />
+          <NumericUpDown Value="{Binding MaxCodeRuns}" Minimum="1" Maximum="100" Increment="1" FormatString="0" PlaceholderText="Sınırsız" AutomationProperties.Name="Deneme hakkı" />
+          <TextBlock Text="Boş bırakılırsa sınırsızdır. Yalnızca derlenen denemeler haktan düşer." Opacity="0.7" TextWrapping="Wrap" />
         </StackPanel>
       </ScrollViewer>
 

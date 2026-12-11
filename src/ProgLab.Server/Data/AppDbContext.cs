@@ -20,6 +20,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Answer> Answers => Set<Answer>();
     public DbSet<ActivityLog> ActivityLogs => Set<ActivityLog>();
 
+    // [FİNAL] Kod soruları, çalıştırma ve karmaşıklık tabloları.
+    public DbSet<CodingSpec> CodingSpecs => Set<CodingSpec>();
+    public DbSet<TestCase> TestCases => Set<TestCase>();
+    public DbSet<BenchmarkInput> BenchmarkInputs => Set<BenchmarkInput>();
+    public DbSet<CodeRun> CodeRuns => Set<CodeRun>();
+    public DbSet<CompileDiagnostic> CompileDiagnostics => Set<CompileDiagnostic>();
+    public DbSet<TestResult> TestResults => Set<TestResult>();
+    public DbSet<ComplexityMeasurement> ComplexityMeasurements => Set<ComplexityMeasurement>();
+    public DbSet<ComplexityResult> ComplexityResults => Set<ComplexityResult>();
+
     /// <summary>Sunucu, testler ve migration aracı aynı ayarları kullansın diye tek yerde.</summary>
     private const int MaxConnections = 40;
 
@@ -51,6 +61,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         configurationBuilder.Properties<ExamStatus>().HaveConversion<short>();
         configurationBuilder.Properties<SubmissionStatus>().HaveConversion<short>();
         configurationBuilder.Properties<GradedBy>().HaveConversion<short>();
+        configurationBuilder.Properties<ComplexityClass>().HaveConversion<short>();
+        configurationBuilder.Properties<RunKind>().HaveConversion<short>();
+        configurationBuilder.Properties<RunStatus>().HaveConversion<short>();
+        configurationBuilder.Properties<TestStatus>().HaveConversion<short>();
+        configurationBuilder.Properties<ComplexityStatus>().HaveConversion<short>();
+        configurationBuilder.Properties<DiagnosticSeverity>().HaveConversion<short>();
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -82,7 +98,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
-    /// <summary>Seçeneği veya cevap anahtarı değişen soruların kimlikleri.</summary>
+    /// <summary>Seçeneği, cevap anahtarı, test case'i veya kod ayarı değişen soruların kimlikleri.</summary>
     private List<int> FindChangedChildQuestionIds()
     {
         var options = ChangeTracker.Entries<QuestionOption>()
@@ -91,8 +107,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         var keys = ChangeTracker.Entries<ClassicAnswerKey>()
             .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
             .Select(e => e.Entity.QuestionId);
+        // [FİNAL] Kod sorusunun test case'leri ve çalışma ayarları da kilitli sorunun içeriğidir.
+        var testCases = ChangeTracker.Entries<TestCase>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .Select(e => e.Entity.QuestionId);
+        var codingSpecs = ChangeTracker.Entries<CodingSpec>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .Select(e => e.Entity.QuestionId);
 
-        return options.Concat(keys).Distinct().ToList();
+        return options.Concat(keys).Concat(testCases).Concat(codingSpecs).Distinct().ToList();
     }
 
     /// <summary>
@@ -123,7 +146,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         if (lockedChildQuestionIds.Count > 0)
         {
             throw new InvalidOperationException(
-                $"Kilitli sorunun seçenekleri veya cevap anahtarları değiştirilemez (id: {string.Join(", ", lockedChildQuestionIds)}).");
+                $"Kilitli sorunun seçenekleri, cevap anahtarları veya test case'leri değiştirilemez (id: {string.Join(", ", lockedChildQuestionIds)}).");
         }
     }
 }

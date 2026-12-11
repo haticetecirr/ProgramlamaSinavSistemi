@@ -7,7 +7,14 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using ProgLab.Runner;
+using ProgLab.Runner.Compilation;
+using ProgLab.Runner.Complexity;
+using ProgLab.Runner.Execution;
+using ProgLab.Runner.Sandbox;
+using ProgLab.Runner.Testing;
 using ProgLab.Server.Background;
+using ProgLab.Server.CodeRuns;
 using ProgLab.Server.Data;
 using ProgLab.Server.Data.Seed;
 using ProgLab.Server.Errors;
@@ -53,8 +60,31 @@ builder.Services.AddScoped<UserService>();
 builder.Services.AddScoped<ClassService>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<QuestionService>();
+
+// [FİNAL] Runner: gcc ile derleme ve sınırlı çalıştırma. Yollar ve sınırlar appsettings.json "Runner" bölümünden gelir.
+var runnerOptions = builder.Configuration.GetSection(RunnerOptions.SectionName).Get<RunnerOptions>() ?? new RunnerOptions();
+if (!Path.IsPathRooted(runnerOptions.WorkRoot))
+{
+    runnerOptions.WorkRoot = Path.Combine(builder.Environment.ContentRootPath, runnerOptions.WorkRoot);
+}
+
+builder.Services.AddSingleton(runnerOptions);
+builder.Services.AddSingleton(ProcessSandbox.ForCurrentPlatform());
+builder.Services.AddSingleton(new ConcurrencyGate(runnerOptions.EffectiveParallelJobs));
+builder.Services.AddSingleton<GccCompiler>();
+builder.Services.AddSingleton<TestCaseRunner>();
+builder.Services.AddSingleton<BenchmarkRunner>();
+builder.Services.AddSingleton<ComplexityAnalyzer>();
+builder.Services.AddScoped<CodingValidationService>();
+builder.Services.AddScoped<CodingQuestionService>();
+builder.Services.AddSingleton<CodeRunQueue>();
+builder.Services.AddScoped<OfficialRunScheduler>();
+builder.Services.AddScoped<CodeEvaluationService>();
+builder.Services.AddSingleton<CodingGrader>();
+builder.Services.AddHostedService<CodeRunWorker>();
 builder.Services.AddScoped<ExamService>();
 builder.Services.AddScoped<ResultService>();
+builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<LogQueryService>();
 builder.Services.AddScoped<ExamNotifier>();
 builder.Services.AddScoped<StudentExamService>();
@@ -162,6 +192,16 @@ catch (Exception ex)
     app.Logger.LogCritical(ex, "Sunucu başlatılamadı: veritabanı hazırlanamadı. PostgreSQL servisini ve appsettings.Local.json dosyasını kontrol edin.");
     await app.DisposeAsync();
     throw;
+}
+
+// [F8] gcc yoksa sunucu yine açılır (şıklı/klasik sınavlar çalışır) ama kod soruları derlenemez: eğitmen sınavdan önce görsün.
+if (ExecutableLocator.Find(runnerOptions.GccPath) is { } gcc)
+{
+    app.Logger.LogInformation("C derleyicisi: {Gcc}", gcc);
+}
+else
+{
+    app.Logger.LogWarning("C derleyicisi (gcc) bulunamadı: {GccPath}. Kod soruları derlenemez; appsettings.Local.json içinde Runner:GccPath ayarını yapın.", runnerOptions.GccPath);
 }
 
 // İstek logu en dışta: hatalar yanıta çevrildikten sonra gerçek durum kodunu yazar (401'i 500 göstermez).

@@ -46,6 +46,7 @@ public sealed partial class QuestionEditorViewModel : ObservableObject
         _api = api;
         _questionId = questionId;
         _onClosed = onClosed;
+        Coding = new CodingQuestionEditorViewModel(api);
 
         if (questionId is null)
         {
@@ -61,6 +62,9 @@ public sealed partial class QuestionEditorViewModel : ObservableObject
     public ObservableCollection<OptionRow> Options { get; } = [];
 
     public ObservableCollection<AnswerKeyRow> AnswerKeys { get; } = [];
+
+    /// <summary>[FİNAL] Kod sorusu bölümü (CodingQuestionEditorView).</summary>
+    public CodingQuestionEditorViewModel Coding { get; }
 
     /// <summary>Doküman gereği eğitmene gösterilen klasik puanlama sınırı.</summary>
     public string ClassicGradingNote { get; } =
@@ -81,8 +85,8 @@ public sealed partial class QuestionEditorViewModel : ObservableObject
     private CategoryOption? _selectedCategory;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsClassic))]
-    private bool _isMultipleChoice = true;
+    [NotifyPropertyChangedFor(nameof(IsMultipleChoice), nameof(IsClassic), nameof(IsCoding))]
+    private QuestionType _questionType = QuestionType.MultipleChoice;
 
     [ObservableProperty]
     private bool _isLocked;
@@ -90,10 +94,24 @@ public sealed partial class QuestionEditorViewModel : ObservableObject
     [ObservableProperty]
     private string? _errorMessage;
 
+    // Radyo düğmeleri: işaretlenen tip seçilir; işaret kalkması (false) yok sayılır, çünkü onu başka düğme seçer.
+    public bool IsMultipleChoice
+    {
+        get => QuestionType == QuestionType.MultipleChoice;
+        set { if (value) QuestionType = QuestionType.MultipleChoice; }
+    }
+
     public bool IsClassic
     {
-        get => !IsMultipleChoice;
-        set => IsMultipleChoice = !value;
+        get => QuestionType == QuestionType.Classic;
+        set { if (value) QuestionType = QuestionType.Classic; }
+    }
+
+    /// <summary>[FİNAL] Kod sorusu.</summary>
+    public bool IsCoding
+    {
+        get => QuestionType == QuestionType.Coding;
+        set { if (value) QuestionType = QuestionType.Coding; }
     }
 
     [RelayCommand]
@@ -118,7 +136,8 @@ public sealed partial class QuestionEditorViewModel : ObservableObject
             Title = question.Title;
             Text = question.Text;
             DefaultPoints = question.DefaultPoints;
-            IsMultipleChoice = question.Type == QuestionType.MultipleChoice;
+            QuestionType = question.Type;
+            Coding.Load(question.Coding, question.TestCases);
             IsLocked = question.IsLocked;
             SelectedCategory = Categories.FirstOrDefault(c => c.Id == question.CategoryId);
 
@@ -182,14 +201,30 @@ public sealed partial class QuestionEditorViewModel : ObservableObject
             return;
         }
 
+        CodingSpecInput? coding = null;
+        IReadOnlyList<TestCaseInput>? testCases = null;
+        if (IsCoding)
+        {
+            var codingError = Coding.TryBuild(out coding, out var built);
+            if (codingError is not null)
+            {
+                ErrorMessage = codingError;
+                return;
+            }
+
+            testCases = built;
+        }
+
         var request = new SaveQuestionRequest(
             SelectedCategory.Id.Value,
-            IsMultipleChoice ? QuestionType.MultipleChoice : QuestionType.Classic,
+            QuestionType,
             Title,
             Text,
             DefaultPoints ?? 0,
             IsMultipleChoice ? Options.Select(o => new QuestionOptionInput(o.Text, o.IsCorrect)).ToList() : null,
-            IsMultipleChoice ? null : AnswerKeys.Select(k => k.Text).ToList());
+            IsClassic ? AnswerKeys.Select(k => k.Text).ToList() : null,
+            coding,
+            testCases);
 
         try
         {

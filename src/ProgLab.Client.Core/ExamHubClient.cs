@@ -36,6 +36,7 @@ public sealed class ExamHubClient : IAsyncDisposable
         _connection.On<AnswerProgressEvent>(HubEvents.AnswerProgress, e => AnswerProgress?.Invoke(e));
         _connection.On<SubmissionReceivedEvent>(HubEvents.SubmissionReceived, e => SubmissionReceived?.Invoke(e));
         _connection.On<SecondDeviceEvent>(HubEvents.SecondDeviceWarning, e => SecondDeviceWarning?.Invoke(e));
+        _connection.On<CodeRunFinishedEvent>(HubEvents.CodeRunFinished, e => CodeRunFinished?.Invoke(e));
         _connection.On(HubEvents.Ready, OnReady);
 
         _connection.Reconnecting += _ => OnConnectionLost(null);
@@ -58,6 +59,9 @@ public sealed class ExamHubClient : IAsyncDisposable
     public event Action<SubmissionReceivedEvent>? SubmissionReceived;
 
     public event Action<SecondDeviceEvent>? SecondDeviceWarning;
+
+    /// <summary>[FİNAL] Öğrencinin kod çalıştırması bitti.</summary>
+    public event Action<CodeRunFinishedEvent>? CodeRunFinished;
 
     public event Action<StudentConnectionDto>? StudentConnected;
 

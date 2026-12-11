@@ -15,6 +15,8 @@ public sealed class ExamConfiguration : IEntityTypeConfiguration<Exam>
             t.HasCheckConstraint("ck_exams_duration", "kind <> 1 OR (duration_minutes IS NOT NULL AND duration_minutes > 0)");
             t.HasCheckConstraint("ck_exams_time_window", "ends_at IS NULL OR starts_at < ends_at");
             t.HasCheckConstraint("ck_exams_published_has_times", "status = 1 OR (starts_at IS NOT NULL AND ends_at IS NOT NULL)");
+            // [FİNAL] Deneme hakkı: boş = sınırsız, doluysa en az 1.
+            t.HasCheckConstraint("ck_exams_max_code_runs", "max_code_runs IS NULL OR max_code_runs > 0");
         });
 
         b.Property(x => x.Title).HasMaxLength(200);
@@ -69,6 +71,7 @@ public sealed class AnswerConfiguration : IEntityTypeConfiguration<Answer>
         b.Property(x => x.TextAnswer).HasMaxLength(2000);
         b.Property(x => x.Score).HasPrecision(6, 2);
         b.Property(x => x.GradedNote).HasMaxLength(300);
+        b.Property(x => x.IsProvisional).HasDefaultValue(false);
 
         // Otomatik kayıt bu indeks üzerinden ON CONFLICT ile upsert yapar.
         b.HasIndex(x => new { x.SubmissionId, x.ExamQuestionId }).IsUnique();

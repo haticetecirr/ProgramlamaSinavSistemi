@@ -15,4 +15,7 @@ public static class ActivityEvents
     public const string SaveRejected = "SAVE_REJECTED";
     public const string SubmitRejected = "SUBMIT_REJECTED";
     public const string ScoreOverridden = "SCORE_OVERRIDDEN";
+
+    /// <summary>[F6] Eğitmen kod sorusunda karmaşıklık kararı verdi.</summary>
+    public const string ComplexityDecided = "COMPLEXITY_DECIDED";
 }

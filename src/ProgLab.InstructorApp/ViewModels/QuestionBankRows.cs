@@ -33,5 +33,13 @@ public sealed record QuestionRow(QuestionSummaryDto Question)
     public string Title => Question.Title;
 
     public string Details =>
-        $"{(Question.Type == QuestionType.MultipleChoice ? "Çoktan seçmeli" : "Klasik")} · {Question.CategoryName} · {Question.DefaultPoints:0.##} puan · Sürüm {Question.VersionNo}{(Question.IsLocked ? " · Kilitli" : "")}";
+        $"{TypeLabel(Question.Type)} · {Question.CategoryName} · {Question.DefaultPoints:0.##} puan · Sürüm {Question.VersionNo}{(Question.IsLocked ? " · Kilitli" : "")}";
+
+    public static string TypeLabel(QuestionType type) => type switch
+    {
+        QuestionType.MultipleChoice => "Çoktan seçmeli",
+        QuestionType.Classic => "Klasik",
+        QuestionType.Coding => "Kod",
+        _ => type.ToString()
+    };
 }

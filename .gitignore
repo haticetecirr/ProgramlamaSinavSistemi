@@ -486,3 +486,8 @@ appsettings.Local.json
 logs/
 *.pfx
 certs/
+# [FİNAL] Runner çalışma klasörleri (geçici öğrenci kodları)
+runs/
+
+# Veritabani yedekleri (pg_dump) Git'e girmez
+backups/

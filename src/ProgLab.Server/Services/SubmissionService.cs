@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
+using ProgLab.Server.CodeRuns;
 using ProgLab.Server.Data;
 using ProgLab.Server.Data.Entities;
 using ProgLab.Server.Errors;
@@ -14,13 +15,17 @@ using ProgLab.Shared.Enums;
 namespace ProgLab.Server.Services;
 
 /// <summary>Öğrencinin sınava katılması, sınav kâğıdı, cevap kaydı ve teslim.</summary>
-public sealed class SubmissionService(AppDbContext db, ExamNotifier notifier, ActivityRecorder recorder, GradingService grading)
+public sealed class SubmissionService(AppDbContext db, ExamNotifier notifier, ActivityRecorder recorder, GradingService grading, OfficialRunScheduler officialRuns)
 {
     public const int MaxAnswerLength = 2000;
 
+    /// <summary>[FİNAL] Kod cevabının üst sınırı (örnek çözümle aynı).</summary>
+    public const int MaxCodeLength = CodingQuestionRules.MaxSolutionLength;
+
     // Öğrenci cevabını değiştirirse eski puan (eğitmenin elle verdiği dahil) o cevaba ait değildir, silinir.
     private const string AnswerChanged =
-        "answers.selected_option_id IS DISTINCT FROM EXCLUDED.selected_option_id OR answers.text_answer IS DISTINCT FROM EXCLUDED.text_answer";
+        "answers.selected_option_id IS DISTINCT FROM EXCLUDED.selected_option_id OR answers.text_answer IS DISTINCT FROM EXCLUDED.text_answer"
+        + " OR answers.code_text IS DISTINCT FROM EXCLUDED.code_text";
 
     /// <summary>
     /// Gönderim yoksa oluşturur, varsa aynısını döner. Süre öğrenciye değil sınava bağlı olduğu için
@@ -122,8 +127,8 @@ public sealed class SubmissionService(AppDbContext db, ExamNotifier notifier, Ac
             exam.Kind,
             ExamRules.RemainingSeconds(exam.EndsAt!.Value, now),
             exam.EndsAt.Value,
-            questions,
-            submission.Answers.Select(a => new StudentAnswerDto(a.ExamQuestionId, a.SelectedOptionId, a.TextAnswer)).ToList());
+            await AddCodingInfoAsync(questions, submission.Id, exam.MaxCodeRuns, ct),
+            submission.Answers.Select(a => new StudentAnswerDto(a.ExamQuestionId, a.SelectedOptionId, a.TextAnswer, a.CodeText)).ToList());
     }
 
     /// <summary>
@@ -154,7 +159,16 @@ public sealed class SubmissionService(AppDbContext db, ExamNotifier notifier, Ac
 
         int? optionId = null;
         string? text = null;
-        if (examQuestion.Question!.Type == QuestionType.MultipleChoice)
+        string? code = null;
+        if (examQuestion.Question!.Type == QuestionType.Coding)
+        {
+            code = request.CodeText;
+            if (code?.Length > MaxCodeLength)
+            {
+                throw new ApiException(StatusCodes.Status422UnprocessableEntity, ErrorCodes.AnswerTooLong, "Kod en fazla 64 KB olabilir.");
+            }
+        }
+        else if (examQuestion.Question.Type == QuestionType.MultipleChoice)
         {
             optionId = request.SelectedOptionId;
             if (optionId is not null && !await db.QuestionOptions.AnyAsync(o => o.Id == optionId && o.QuestionId == examQuestion.QuestionId, ct))
@@ -173,22 +187,25 @@ public sealed class SubmissionService(AppDbContext db, ExamNotifier notifier, Ac
 
         await db.Database.ExecuteSqlRawAsync(
             $"""
-            INSERT INTO answers (submission_id, exam_question_id, selected_option_id, text_answer, updated_at)
-            VALUES (@sid, @eq, @option, @text, @now)
+            INSERT INTO answers (submission_id, exam_question_id, selected_option_id, text_answer, code_text, updated_at)
+            VALUES (@sid, @eq, @option, @text, @code, @now)
             ON CONFLICT (submission_id, exam_question_id)
             DO UPDATE SET
                 selected_option_id = EXCLUDED.selected_option_id,
                 text_answer = EXCLUDED.text_answer,
+                code_text = EXCLUDED.code_text,
                 updated_at = EXCLUDED.updated_at,
                 score = CASE WHEN {AnswerChanged} THEN NULL ELSE answers.score END,
                 graded_by = CASE WHEN {AnswerChanged} THEN NULL ELSE answers.graded_by END,
-                graded_note = CASE WHEN {AnswerChanged} THEN NULL ELSE answers.graded_note END
+                graded_note = CASE WHEN {AnswerChanged} THEN NULL ELSE answers.graded_note END,
+                is_provisional = CASE WHEN {AnswerChanged} THEN FALSE ELSE answers.is_provisional END
             """,
             [
                 new NpgsqlParameter("sid", submission.Id),
                 new NpgsqlParameter("eq", examQuestionId),
                 new NpgsqlParameter("option", NpgsqlDbType.Integer) { Value = (object?)optionId ?? DBNull.Value },
                 new NpgsqlParameter("text", NpgsqlDbType.Varchar) { Value = (object?)text ?? DBNull.Value },
+                new NpgsqlParameter("code", NpgsqlDbType.Text) { Value = (object?)code ?? DBNull.Value },
                 new NpgsqlParameter("now", now)
             ],
             ct);
@@ -229,9 +246,9 @@ public sealed class SubmissionService(AppDbContext db, ExamNotifier notifier, Ac
 
         var answers = await db.Answers.AsNoTracking()
             .Where(a => a.SubmissionId == submission.Id)
-            .Select(a => new { a.ExamQuestionId, a.SelectedOptionId, a.TextAnswer })
+            .Select(a => new { a.ExamQuestionId, a.SelectedOptionId, a.TextAnswer, HasCode = a.CodeText != null && a.CodeText.Trim() != "" })
             .ToListAsync(ct);
-        var answered = answers.Count(a => a.SelectedOptionId is not null || !string.IsNullOrWhiteSpace(a.TextAnswer));
+        var answered = answers.Count(a => a.SelectedOptionId is not null || !string.IsNullOrWhiteSpace(a.TextAnswer) || a.HasCode);
         var total = await db.ExamQuestions.CountAsync(q => q.ExamId == exam.Id, ct);
 
         submission.Status = SubmissionStatus.Submitted;
@@ -239,6 +256,8 @@ public sealed class SubmissionService(AppDbContext db, ExamNotifier notifier, Ac
         submission.SubmitCount++;
         submission.ClientIp = ip ?? submission.ClientIp;
 
+        // [FİNAL] Kod soruları resmi değerlendirmeye girer; sonuç gelince gönderim yeniden puanlanır.
+        await officialRuns.AddForSubmissionAsync(submission.Id, ct);
         var totalScore = await grading.GradeSubmissionAsync(submission, ct);
 
         recorder.Add(
@@ -253,6 +272,7 @@ public sealed class SubmissionService(AppDbContext db, ExamNotifier notifier, Ac
 
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
+        officialRuns.EnqueuePending();
 
         await recorder.WriteFilesAsync(ct);
         await notifier.SubmissionReceivedAsync(new SubmissionReceivedEvent(exam.Id, studentId, now, submission.TotalScore));
@@ -261,7 +281,53 @@ public sealed class SubmissionService(AppDbContext db, ExamNotifier notifier, Ac
     }
 
     private Task<int> CountAnsweredAsync(long submissionId, CancellationToken ct) =>
-        db.Answers.CountAsync(a => a.SubmissionId == submissionId && (a.SelectedOptionId != null || (a.TextAnswer != null && a.TextAnswer.Trim() != "")), ct);
+        db.Answers.CountAsync(a => a.SubmissionId == submissionId
+            && (a.SelectedOptionId != null || (a.TextAnswer != null && a.TextAnswer.Trim() != "") || (a.CodeText != null && a.CodeText.Trim() != "")), ct);
+
+    /// <summary>[FİNAL] Kod sorularına başlangıç kodu, sınırlar, açık testler ve deneme hakkı eklenir. Gizli testlerin yalnızca sayısı gider.</summary>
+    private async Task<List<StudentQuestionDto>> AddCodingInfoAsync(List<StudentQuestionDto> questions, long submissionId, int? maxRuns, CancellationToken ct)
+    {
+        var codingIds = questions.Where(q => q.Type == QuestionType.Coding).Select(q => q.ExamQuestionId).ToList();
+        if (codingIds.Count == 0)
+        {
+            return questions;
+        }
+
+        var specs = await db.ExamQuestions.AsNoTracking()
+            .Where(q => codingIds.Contains(q.Id))
+            .Select(q => new
+            {
+                q.Id,
+                q.Question!.CodingSpec!.StarterCode,
+                q.Question.CodingSpec.TimeLimitMs,
+                q.Question.CodingSpec.MemoryLimitKb,
+                Open = q.Question.TestCases.Where(t => !t.IsHidden).OrderBy(t => t.OrderNo)
+                    .Select(t => new StudentOpenTestDto(t.OrderNo, t.InputData, t.ExpectedOutput)).ToList(),
+                Hidden = q.Question.TestCases.Count(t => t.IsHidden)
+            })
+            .AsSplitQuery()
+            .ToDictionaryAsync(x => x.Id, ct);
+
+        var trials = await db.CodeRuns.AsNoTracking()
+            .Where(r => r.Answer!.SubmissionId == submissionId && r.Kind == RunKind.Trial)
+            .Select(r => new { r.Answer!.ExamQuestionId, r.Id, r.CompiledOk })
+            .ToListAsync(ct);
+
+        return questions.Select(q =>
+        {
+            if (!specs.TryGetValue(q.ExamQuestionId, out var spec))
+            {
+                return q;
+            }
+
+            var mine = trials.Where(r => r.ExamQuestionId == q.ExamQuestionId).ToList();
+            return q with
+            {
+                Coding = new StudentCodingDto(spec.StarterCode, spec.TimeLimitMs, spec.MemoryLimitKb, spec.Open, spec.Hidden, maxRuns,
+                    mine.Count(r => r.CompiledOk == true), mine.Count == 0 ? null : mine.Max(r => r.Id))
+            };
+        }).ToList();
+    }
 
     private async Task<(Submission Submission, Exam Exam)> LockOwnedSubmissionAsync(long submissionId, int studentId, CancellationToken ct)
     {

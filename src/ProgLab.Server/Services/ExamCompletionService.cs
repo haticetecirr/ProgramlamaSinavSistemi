@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using ProgLab.Server.CodeRuns;
 using ProgLab.Server.Data;
 using ProgLab.Server.Data.Entities;
 using ProgLab.Server.Grading;
@@ -12,7 +13,7 @@ namespace ProgLab.Server.Services;
 /// Sınavın tamamlanmasının tek yolu: süre dolumu ve eğitmenin "Bitir" komutu aynı akışı kullanır.
 /// Devam eden gönderimler kayıtlı cevaplarıyla otomatik teslim edilir.
 /// </summary>
-public sealed class ExamCompletionService(AppDbContext db, ExamNotifier notifier, ActivityRecorder recorder, GradingService grading)
+public sealed class ExamCompletionService(AppDbContext db, ExamNotifier notifier, ActivityRecorder recorder, GradingService grading, OfficialRunScheduler officialRuns)
 {
     /// <summary>Sınav zaten tamamlanmışsa veya başkası tamamladıysa false döner.</summary>
     public async Task<bool> CompleteAsync(int examId, string reason, int? userId, IPAddress? ip, CancellationToken ct)
@@ -40,7 +41,8 @@ public sealed class ExamCompletionService(AppDbContext db, ExamNotifier notifier
         var total = await db.ExamQuestions.CountAsync(q => q.ExamId == examId, ct);
         var ids = inProgress.Select(s => s.Id).ToList();
         var answeredBySubmission = await db.Answers.AsNoTracking()
-            .Where(a => ids.Contains(a.SubmissionId) && (a.SelectedOptionId != null || (a.TextAnswer != null && a.TextAnswer.Trim() != "")))
+            .Where(a => ids.Contains(a.SubmissionId)
+                && (a.SelectedOptionId != null || (a.TextAnswer != null && a.TextAnswer.Trim() != "") || (a.CodeText != null && a.CodeText.Trim() != "")))
             .GroupBy(a => a.SubmissionId)
             .Select(g => new { Id = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Id, x => x.Count, ct);
@@ -51,6 +53,9 @@ public sealed class ExamCompletionService(AppDbContext db, ExamNotifier notifier
 
             submission.Status = SubmissionStatus.AutoSubmitted;
             submission.SubmittedAt = now;
+
+            // [FİNAL] FT-10: kayıtlı son kod resmi değerlendirmeye girer.
+            await officialRuns.AddForSubmissionAsync(submission.Id, ct);
             var totalScore = await grading.GradeSubmissionAsync(submission, ct);
             recorder.Add(
                 ActivityEvents.AutoSubmitted,
@@ -90,10 +95,12 @@ public sealed class ExamCompletionService(AppDbContext db, ExamNotifier notifier
         {
             // Süre servisi ile eğitmen aynı anda tamamladı; biri kazanır.
             recorder.Discard();
+            officialRuns.Discard();
             return false;
         }
 
         await transaction.CommitAsync(ct);
+        officialRuns.EnqueuePending();
 
         await recorder.WriteFilesAsync(ct);
         await notifier.ExamEndedAsync(exam, reason);

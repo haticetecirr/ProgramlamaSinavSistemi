@@ -10,7 +10,11 @@ public sealed record SaveCategoryRequest([Required, MaxLength(100)] string Name,
 
 public sealed record QuestionOptionInput([Required, MaxLength(500)] string Text, bool IsCorrect);
 
-/// <summary>Soru ekleme ve güncelleme. MCQ'da Options, klasikte AcceptedAnswers kullanılır.</summary>
+/// <summary>
+/// Soru ekleme ve güncelleme. MCQ'da Options, klasikte AcceptedAnswers, [FİNAL] kod sorusunda Coding ve TestCases kullanılır.
+/// Kod sorusunun ayarları ve test case'leri soruyla birlikte tek seferde kaydedilir; böylece kilitli soru
+/// düzenlendiğinde vizedeki gibi yeni sürüm oluşur ve eski sürümün test case'leri değişmez.
+/// </summary>
 public sealed record SaveQuestionRequest(
     int CategoryId,
     QuestionType Type,
@@ -18,7 +22,9 @@ public sealed record SaveQuestionRequest(
     [Required] string Text,
     decimal DefaultPoints,
     IReadOnlyList<QuestionOptionInput>? Options,
-    IReadOnlyList<string>? AcceptedAnswers);
+    IReadOnlyList<string>? AcceptedAnswers,
+    CodingSpecInput? Coding = null,
+    IReadOnlyList<TestCaseInput>? TestCases = null);
 
 /// <summary>Soru bankası listesindeki satır.</summary>
 public sealed record QuestionSummaryDto(
@@ -52,7 +58,9 @@ public sealed record InstructorQuestionDto(
     bool IsLocked,
     bool IsDeleted,
     IReadOnlyList<InstructorOptionDto> Options,
-    IReadOnlyList<InstructorAnswerKeyDto> AnswerKeys);
+    IReadOnlyList<InstructorAnswerKeyDto> AnswerKeys,
+    CodingSpecDto? Coding = null,
+    IReadOnlyList<TestCaseDto>? TestCases = null);
 
 /// <param name="NewVersionId">Kilitli soru düzenlendiyse oluşan yeni sürümün kimliği; yerinde güncellemede boştur.</param>
 /// <param name="Question">Sorunun güncel hâli.</param>

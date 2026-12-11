@@ -13,7 +13,8 @@ public sealed record SaveExamRequest(
     int? DurationMinutes,
     DateTimeOffset? StartsAt,
     DateTimeOffset? EndsAt,
-    uint? RowVersion = null);
+    uint? RowVersion = null,
+    int? MaxCodeRuns = null);
 
 /// <param name="Points">Sınava özel puan; boşsa sorunun varsayılan puanı kullanılır.</param>
 public sealed record ExamQuestionInput(int QuestionId, short OrderNo, decimal? Points);
@@ -58,4 +59,5 @@ public sealed record InstructorExamDto(
     DateTimeOffset? CompletedAt,
     uint RowVersion,
     decimal TotalPoints,
-    IReadOnlyList<ExamQuestionDto> Questions);
+    IReadOnlyList<ExamQuestionDto> Questions,
+    int? MaxCodeRuns = null);

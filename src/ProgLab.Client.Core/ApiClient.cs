@@ -134,6 +134,28 @@ public sealed class ApiClient(HttpClient http, TokenStore? tokens = null)
     public Task DeleteQuestionAsync(int id, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Delete, $"api/questions/{id}", null, ct);
 
+    // [FİNAL] F3: kod soruları
+    public Task<CodingSpecDto> PutCodingSpecAsync(int questionId, CodingSpecInput spec, CancellationToken ct = default) =>
+        SendAsync<CodingSpecDto>(HttpMethod.Put, $"api/questions/{questionId}/coding-spec", spec, ct);
+
+    public Task<IReadOnlyList<TestCaseDto>> GetTestCasesAsync(int questionId, CancellationToken ct = default) =>
+        SendAsync<IReadOnlyList<TestCaseDto>>(HttpMethod.Get, $"api/questions/{questionId}/test-cases", null, ct);
+
+    public Task<TestCaseDto> AddTestCaseAsync(int questionId, TestCaseInput testCase, CancellationToken ct = default) =>
+        SendAsync<TestCaseDto>(HttpMethod.Post, $"api/questions/{questionId}/test-cases", testCase, ct);
+
+    public Task<TestCaseDto> UpdateTestCaseAsync(int testCaseId, TestCaseInput testCase, CancellationToken ct = default) =>
+        SendAsync<TestCaseDto>(HttpMethod.Put, $"api/test-cases/{testCaseId}", testCase, ct);
+
+    public Task DeleteTestCaseAsync(int testCaseId, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, $"api/test-cases/{testCaseId}", null, ct);
+
+    public Task<CodingValidationResult> ValidateCodingDraftAsync(ValidateCodingDraftRequest request, CancellationToken ct = default) =>
+        SendAsync<CodingValidationResult>(HttpMethod.Post, "api/questions/validate-coding", request, ct);
+
+    public Task<CodingValidationResult> ValidateQuestionSolutionAsync(int questionId, string solutionCode, CancellationToken ct = default) =>
+        SendAsync<CodingValidationResult>(HttpMethod.Post, $"api/questions/{questionId}/validate", new ValidateSolutionRequest(solutionCode), ct);
+
     public Task<PagedResult<ExamSummaryDto>> GetExamsAsync(ExamStatus? status = null, int? classId = null, int page = 1, int pageSize = 200, CancellationToken ct = default)
     {
         var path = $"api/exams?page={page}&pageSize={pageSize}";
@@ -186,17 +208,41 @@ public sealed class ApiClient(HttpClient http, TokenStore? tokens = null)
     public Task SaveAnswerAsync(long submissionId, int examQuestionId, SaveAnswerRequest answer, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Put, $"api/student/submissions/{submissionId}/answers/{examQuestionId}", answer, ct);
 
+    /// <summary>[FİNAL] Kod denemesi: kod kaydedilir ve kuyruğa alınır.</summary>
+    public Task<RunCodeResponse> RunCodeAsync(long submissionId, int examQuestionId, string codeText, CancellationToken ct = default) =>
+        SendAsync<RunCodeResponse>(HttpMethod.Post, $"api/student/submissions/{submissionId}/answers/{examQuestionId}/runs", new RunCodeRequest(codeText), ct);
+
+    /// <summary>[FİNAL] Öğrencinin kendi çalıştırma sonucu.</summary>
+    public Task<StudentCodeRunDto> GetStudentCodeRunAsync(long runId, CancellationToken ct = default) =>
+        SendAsync<StudentCodeRunDto>(HttpMethod.Get, $"api/student/code-runs/{runId}", null, ct);
+
+    /// <summary>[FİNAL] Eğitmen için tam çalıştırma sonucu.</summary>
+    public Task<CodeRunDto> GetCodeRunAsync(long runId, CancellationToken ct = default) =>
+        SendAsync<CodeRunDto>(HttpMethod.Get, $"api/code-runs/{runId}", null, ct);
+
     public Task<SubmitResponse> SubmitAsync(long submissionId, CancellationToken ct = default) =>
         SendAsync<SubmitResponse>(HttpMethod.Post, $"api/student/submissions/{submissionId}/submit", null, ct);
 
     public Task<OverrideScoreResponse> OverrideScoreAsync(long answerId, OverrideScoreRequest request, CancellationToken ct = default) =>
         SendAsync<OverrideScoreResponse>(HttpMethod.Put, $"api/answers/{answerId}/score", request, ct);
 
+    /// <summary>[F6] Resmi değerlendirmenin karmaşıklığı için eğitmen kararı.</summary>
+    public Task<ComplexityDecisionResponse> DecideComplexityAsync(long codeRunId, ComplexityDecisionRequest request, CancellationToken ct = default) =>
+        SendAsync<ComplexityDecisionResponse>(HttpMethod.Put, $"api/code-runs/{codeRunId}/complexity-decision", request, ct);
+
     public Task<ExamResultsDto> GetExamResultsAsync(int examId, CancellationToken ct = default) =>
         SendAsync<ExamResultsDto>(HttpMethod.Get, $"api/exams/{examId}/results", null, ct);
 
     public Task<SubmissionDetailDto> GetSubmissionDetailAsync(long submissionId, CancellationToken ct = default) =>
         SendAsync<SubmissionDetailDto>(HttpMethod.Get, $"api/submissions/{submissionId}", null, ct);
+
+    /// <summary>[F7] Kod değerlendirme raporu.</summary>
+    public Task<ComplexityReportDto> GetComplexityReportAsync(int examId, CancellationToken ct = default) =>
+        SendAsync<ComplexityReportDto>(HttpMethod.Get, $"api/exams/{examId}/reports/complexity", null, ct);
+
+    /// <summary>[F7] Sınıf istatistikleri.</summary>
+    public Task<ClassReportDto> GetClassReportAsync(int examId, CancellationToken ct = default) =>
+        SendAsync<ClassReportDto>(HttpMethod.Get, $"api/exams/{examId}/reports/class-stats", null, ct);
 
     public Task<PagedResult<LogEntryDto>> GetExamLogsAsync(
         int examId,
