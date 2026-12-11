@@ -31,8 +31,7 @@ public sealed class ComplexityMeasurementTests(ITestOutputHelper output)
         {
             var result = await new BenchmarkRunner(sandbox, options).MeasureAsync(compile.ExecutablePath!, work.Path,
                 InputFormat.Parse($$"""{"template":"{{template}}"}"""), timeLimitMs: 2000, memoryLimitKb: 262144);
-            var time = ComplexityEstimator.EstimateTime(result.TimePoints);
-            var space = ComplexityEstimator.EstimateSpace(result.MemoryPoints);
+            var (time, space) = ComplexityEstimator.Estimate(result);
             output.WriteLine($"Deneme {attempt}: süre {time.Class?.ToString() ?? "Belirlenemedi"} ({time.Reason}); " +
                              $"bellek {space.Class?.ToString() ?? "Belirlenemedi"} ({space.Reason}); durma: {result.StopReason}");
             last = (time, space);

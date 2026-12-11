@@ -84,6 +84,7 @@ builder.Services.AddSingleton<CodingGrader>();
 builder.Services.AddHostedService<CodeRunWorker>();
 builder.Services.AddScoped<ExamService>();
 builder.Services.AddScoped<ResultService>();
+builder.Services.AddScoped<ReportService>();
 builder.Services.AddScoped<LogQueryService>();
 builder.Services.AddScoped<ExamNotifier>();
 builder.Services.AddScoped<StudentExamService>();

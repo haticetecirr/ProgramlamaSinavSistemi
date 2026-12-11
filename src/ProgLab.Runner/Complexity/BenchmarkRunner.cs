@@ -11,7 +11,12 @@ public sealed record BenchmarkInputData(int N, int Seed, string Input);
 public sealed record BenchmarkSample(int N, short RepeatNo, double? ExecTimeMs, long? PeakMemoryKb, bool TimedOut, bool Failed);
 
 /// <summary>[F5] Ölçüm sonucu. <see cref="StopReason"/> raporlarda "neden daha büyük n denenmedi" sorusunu yanıtlar.</summary>
-public sealed record BenchmarkResult(IReadOnlyList<BenchmarkInputData> Inputs, IReadOnlyList<BenchmarkSample> Samples, string StopReason)
+/// <param name="ReachedSizeLimit">
+/// [F7] Ölçüm n üst sınırına veya girdi boyutu sınırına kadar sürdü mü? Süre bütçesi erken biterse (ör. bilgisayar yüklüyken)
+/// yalnızca küçük n'ler ölçülür; o zaman O(n) bir program da sabit görünebilir.
+/// </param>
+public sealed record BenchmarkResult(IReadOnlyList<BenchmarkInputData> Inputs, IReadOnlyList<BenchmarkSample> Samples, string StopReason,
+    bool ReachedSizeLimit = false)
 {
     /// <summary>
     /// Her n için tekrarların en kısa süresi (yalnızca hepsi başarılı olan n'ler). Tasarım medyan diyordu; kalibrasyonda
@@ -74,12 +79,14 @@ public sealed class BenchmarkRunner(IProcessSandbox sandbox, RunnerOptions optio
         double? previousMedian = null;
         var n = options.MeasurementStartN;
         string stop;
+        var reachedSizeLimit = false;
 
         while (true)
         {
             if (n > options.MeasurementMaxN)
             {
                 stop = "n üst sınırına ulaşıldı";
+                reachedSizeLimit = true;
                 break;
             }
 
@@ -87,6 +94,7 @@ public sealed class BenchmarkRunner(IProcessSandbox sandbox, RunnerOptions optio
             if (inputBytes > options.MaxBenchmarkInputBytes)
             {
                 stop = "girdi boyutu sınırına ulaşıldı";
+                reachedSizeLimit = true;
                 break;
             }
 
@@ -146,13 +154,14 @@ public sealed class BenchmarkRunner(IProcessSandbox sandbox, RunnerOptions optio
             if (n > int.MaxValue / 2)
             {
                 stop = "n üst sınırına ulaşıldı";
+                reachedSizeLimit = true;
                 break;
             }
 
             n *= 2;
         }
 
-        return new BenchmarkResult(inputs, samples, stop);
+        return new BenchmarkResult(inputs, samples, stop, reachedSizeLimit);
     }
 
     /// <summary>

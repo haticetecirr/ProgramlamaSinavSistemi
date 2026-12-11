@@ -124,9 +124,22 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         RememberExamTab();
         LeaveCurrentPage();
-        var page = new ResultsViewModel(_api, examId, id => OpenSubmission(id, examId), BackToExamList);
+        var page = new ResultsViewModel(_api, examId, id => OpenSubmission(id, examId), BackToExamList,
+            () => OpenReport(new ComplexityReportViewModel(_api, examId, () => OpenResults(examId))),
+            () => OpenReport(new ClassReportViewModel(_api, examId, () => OpenResults(examId))));
         CurrentPage = page;
         _ = page.LoadCommand.ExecuteAsync(null);
+    }
+
+    /// <summary>[F7] Rapor ekranı; geri dönüş sonuç listesine.</summary>
+    private void OpenReport(ObservableObject page)
+    {
+        CurrentPage = page;
+        switch (page)
+        {
+            case ComplexityReportViewModel complexity: _ = complexity.LoadCommand.ExecuteAsync(null); break;
+            case ClassReportViewModel classReport: _ = classReport.LoadCommand.ExecuteAsync(null); break;
+        }
     }
 
     private void OpenSubmission(long submissionId, int examId)

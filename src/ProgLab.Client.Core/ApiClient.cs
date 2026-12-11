@@ -236,6 +236,14 @@ public sealed class ApiClient(HttpClient http, TokenStore? tokens = null)
     public Task<SubmissionDetailDto> GetSubmissionDetailAsync(long submissionId, CancellationToken ct = default) =>
         SendAsync<SubmissionDetailDto>(HttpMethod.Get, $"api/submissions/{submissionId}", null, ct);
 
+    /// <summary>[F7] Kod değerlendirme raporu.</summary>
+    public Task<ComplexityReportDto> GetComplexityReportAsync(int examId, CancellationToken ct = default) =>
+        SendAsync<ComplexityReportDto>(HttpMethod.Get, $"api/exams/{examId}/reports/complexity", null, ct);
+
+    /// <summary>[F7] Sınıf istatistikleri.</summary>
+    public Task<ClassReportDto> GetClassReportAsync(int examId, CancellationToken ct = default) =>
+        SendAsync<ClassReportDto>(HttpMethod.Get, $"api/exams/{examId}/reports/class-stats", null, ct);
+
     public Task<PagedResult<LogEntryDto>> GetExamLogsAsync(
         int examId,
         string? eventType = null,

@@ -94,6 +94,20 @@ public static class ComplexityEstimator
     /// <summary>Bellek noktaları taban bellek çıkarılmış olmalıdır.</summary>
     public static ComplexityEstimate EstimateSpace(IReadOnlyList<ComplexityPoint> points) => Estimate(points, isTime: false);
 
+    /// <summary>
+    /// [F7] Ölçümün tamamı için tahmin. "Sabit" kararı yalnızca ölçüm n üst sınırına veya girdi boyutu sınırına kadar
+    /// sürdüyse verilir: süre bütçesi küçük n'lerde biterse O(n) bir program da düz görünür ve yanlışlıkla
+    /// "O(1), uyumlu" sayılırdı (öğrenciye hak etmediği puan). Bu durumda sonuç "Belirlenemedi" olur ve eğitmene kalır.
+    /// </summary>
+    public static (ComplexityEstimate Time, ComplexityEstimate Space) Estimate(BenchmarkResult result) =>
+        (RequireFullRange(EstimateTime(result.TimePoints), result), RequireFullRange(EstimateSpace(result.MemoryPoints), result));
+
+    internal static ComplexityEstimate RequireFullRange(ComplexityEstimate estimate, BenchmarkResult result) =>
+        estimate is { Status: ComplexityStatus.Estimated, Class: ComplexityClass.Constant } && !result.ReachedSizeLimit
+            ? ComplexityEstimate.Undetermined(
+                $"Ölçüm büyük n değerlerine ulaşamadan durdu ({result.StopReason}); sabit karmaşıklık güvenle söylenemez.", estimate.Fits)
+            : estimate;
+
     private static ComplexityEstimate Estimate(IReadOnlyList<ComplexityPoint> points, bool isTime)
     {
         if (points.Count < MinPoints)

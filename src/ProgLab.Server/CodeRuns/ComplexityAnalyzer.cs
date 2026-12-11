@@ -48,7 +48,8 @@ public sealed class ComplexityAnalyzer(BenchmarkRunner runner, ConcurrencyGate g
             result = await runner.MeasureAsync(executablePath, workingDirectory, format, timeLimitMs, memoryLimitKb, inputSource, ct);
         }
 
-        return new ComplexityOutcome(result, ComplexityEstimator.EstimateTime(result.TimePoints), ComplexityEstimator.EstimateSpace(result.MemoryPoints));
+        var (time, space) = ComplexityEstimator.Estimate(result);
+        return new ComplexityOutcome(result, time, space);
     }
 
     /// <summary>

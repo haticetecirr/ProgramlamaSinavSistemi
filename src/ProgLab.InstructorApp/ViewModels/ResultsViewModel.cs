@@ -41,7 +41,8 @@ public enum ResultSort
 }
 
 /// <summary>Öğrenci bazında sonuçlar; sınav sürerken de açılabilir.</summary>
-public sealed partial class ResultsViewModel(ApiClient api, int examId, Action<long> openSubmission, Action onBack) : ObservableObject
+public sealed partial class ResultsViewModel(ApiClient api, int examId, Action<long> openSubmission, Action onBack,
+    Action? openComplexityReport = null, Action? openClassReport = null) : ObservableObject
 {
     private static readonly CultureInfo Turkish = new("tr-TR");
 
@@ -132,6 +133,14 @@ public sealed partial class ResultsViewModel(ApiClient api, int examId, Action<l
 
     [RelayCommand]
     private void Back() => onBack();
+
+    /// <summary>[F7] Kod değerlendirme raporu.</summary>
+    [RelayCommand]
+    private void OpenComplexityReport() => openComplexityReport?.Invoke();
+
+    /// <summary>[F7] Sınıf raporu.</summary>
+    [RelayCommand]
+    private void OpenClassReport() => openClassReport?.Invoke();
 
     private void SelectSort(bool isSelected, ResultSort sort)
     {

@@ -6,6 +6,38 @@ namespace ProgLab.Runner.Tests;
 /// <summary>[F5] Tahmin edicinin, şekli bilinen yapay ölçümlerle (gerçek çalıştırma olmadan) davranışı.</summary>
 public sealed class ComplexityEstimatorTests
 {
+    // [F7] Süre bütçesi küçük n'lerde bittiyse düz görünen ölçüm "sabit" sayılmaz.
+    private static BenchmarkResult Benchmark(int maxN, Func<int, double> ms, bool reachedSizeLimit, string stop)
+    {
+        var samples = new List<BenchmarkSample>();
+        for (var n = 16; n <= maxN; n *= 2)
+        {
+            samples.Add(new BenchmarkSample(n, 1, ms(n), 1000, false, false));
+        }
+
+        return new BenchmarkResult([], samples, stop, reachedSizeLimit);
+    }
+
+    [Fact]
+    public void FlatMeasurement_IsConstant_OnlyWhenFullRangeWasMeasured()
+    {
+        var full = ComplexityEstimator.Estimate(Benchmark(1 << 24, _ => 3, true, "n üst sınırına ulaşıldı"));
+        Assert.Equal(ComplexityClass.Constant, full.Time.Class);
+        Assert.Equal(ComplexityClass.Constant, full.Space.Class);
+
+        var cut = ComplexityEstimator.Estimate(Benchmark(1024, _ => 3, false, "süre bütçesi doldu"));
+        Assert.Equal(ComplexityStatus.Undetermined, cut.Time.Status);
+        Assert.Equal(ComplexityStatus.Undetermined, cut.Space.Status);
+        Assert.Contains("süre bütçesi doldu", cut.Time.Reason);
+    }
+
+    [Fact]
+    public void GrowingMeasurement_IsKept_EvenWhenBudgetStoppedIt()
+    {
+        var cut = ComplexityEstimator.Estimate(Benchmark(1 << 20, n => 3 + 0.0002 * n, false, "süre bütçesi doldu"));
+        Assert.Equal(ComplexityClass.Linear, cut.Time.Class);
+    }
+
     private const double StartupMs = 3.5;
 
     // Gerçek ölçümlere benzer, belirlenimci küçük sapma (±%4).

@@ -317,7 +317,56 @@ Program giderek büyüyen girdilerle (n = 16, 32, 64 …) çalıştırılır. S�
 
 **Açık kalanlar:**
 
-- **F5'ten kalan kararsız test:** `CodeComplexityApiTests.Validate_ComparesMeasuredWithExpected` 7 tam çalıştırmanın 2'sinde başarısız oldu, tek başına ve son 3 tam çalıştırmada geçti. F6 kodunu kullanmıyor; olası neden, Runner ölçüm testleriyle aynı anda çalışırken süre ölçümünün bozulması. Hangi satırda takıldığı yakalanamadı.
+- **F5'ten kalan kararsız test:** `CodeComplexityApiTests.Validate_ComparesMeasuredWithExpected` 7 tam çalıştırmanın 2'sinde başarısız oldu. (F7'de nedeni bulundu ve düzeltildi; bkz. F7.)
 - Gerçek "Belirlenemedi" ölçümüyle uçtan uca puanlama denenmedi; test bu durumu veritabanında kurar.
 - Bekleyen kararların sınav genelinde topluca listelendiği bir ekran yok; eğitmen geçici puanlı öğrencileri sonuç listesinden "(geçici)" yazısıyla bulur.
 - **Ekranlar göz ile denetlenmedi.**
+
+## F7 — Raporlama (2026-12-11)
+
+**Kararlar:**
+
+- Grafikler **ScottPlot.Avalonia 5.1.59** ile çizilir (MIT lisanslı, Avalonia 12 ile uyumlu). Paket yalnızca eğitmen uygulamasına eklendi.
+- **K10:** raporların Excel/PDF olarak dışa aktarılması şimdilik yok (tasarımda isteğe bağlı).
+
+**Sunucu:** `ReportService`, iki uç nokta (yalnızca eğitmen; taslak sınavda 404):
+
+- `GET /api/exams/{id}/reports/complexity` — kod değerlendirme raporu (tasarım 17.2). Her öğrenci–kod sorusu için tek satır:
+  - derleme (başarılı/başarısız, hata ve uyarı sayısı, ilk hata);
+  - testler (ağırlıklı geçen/toplam, her testin durumu, süresi ve tepe belleği; gizli testler dahil);
+  - zaman ve bellek karmaşıklığı (ölçülen, R², uyum; eğitmen kararı varsa o);
+  - puan payları (test + zaman + bellek), toplam, geçici mi kesin mi;
+  - deneme sayısı ve ilk başarılı derleme zamanı.
+- `GET /api/exams/{id}/reports/class-stats` — sınıf raporu (tasarım 17.3). Değerler F1'deki `v_exam_class_stats` ve `v_submission_summary` view'larından okunur:
+  - katılan / şubedeki öğrenci, ortalama, medyan, en yüksek, en düşük, ortalama geçen test oranı;
+  - zaman ve bellek uyum oranları, "Belirlenemedi" sayıları;
+  - soru bazında başarı oranı, kod sorularında ortalama süre ve tepe bellek;
+  - öğrenci bazında puan, doğru sayısı, test oranı, süre, bellek, uyum;
+  - kod sorusu başına ölçülen karmaşıklık sınıfı dağılımı.
+- Raporlar yalnızca teslim edilmiş gönderimleri kapsar; sınavı çözmeye devam eden öğrenci sayılmaz.
+
+**Eğitmen uygulaması:** Sonuçlar ekranına "Kod raporu" ve "Sınıf raporu" düğmeleri eklendi.
+
+- Kod raporu: satır listesi; seçilen satırın ayrıntısı ve n–süre, n–bellek grafikleri (her n için en kısa süre ve medyan bellek, yani sunucudaki tahminle aynı özet).
+- Sınıf raporu: özet, puan dağılımı histogramı, soru bazında başarı grafiği, karmaşıklık dağılımı grafiği, soru ve öğrenci tabloları.
+
+**F5 düzeltmesi (yanlış "O(1), uyumlu" kararı):**
+
+- Kararsız testin nedeni bulundu: bilgisayar yüklüyken 5 saniyelik ölçüm bütçesi küçük n'lerde bitiyordu. O(n) bir döngü küçük n'de fark edilmeyecek kadar hızlı olduğundan sonuç "O(1)" çıkıyor ve O(1) beklenen soruda **uyumlu sayılıyordu**. Bu, öğrenciye hak etmediği karmaşıklık puanı verebilirdi.
+- Düzeltme: "sabit" kararı artık yalnızca ölçüm n üst sınırına veya girdi boyutu sınırına kadar sürdüyse verilir. Aksi halde sonuç "Belirlenemedi" olur ve puan eğitmen kararına kalır (F6).
+- Yan etki: çok yüklü bir sunucuda gerçekten O(1) olan çözüm de "Belirlenemedi" çıkabilir. Bu durumda öğrenci puan kaybetmez, yalnızca eğitmen kararı gerekir.
+
+**Doğrulama:** 0 hata, 0 uyarı. Son üç tam çalıştırmada 689 testin hepsi geçti (sunucu 583, Runner 106), 1 elle çalıştırılan kalibrasyon testi atlandı. Düzeltmeden önceki iki tam çalıştırmada kararsız test iki kez başarısız olmuştu.
+
+- **FT-17** (gerçek gcc ve veritabanı): 4 öğrenci (tam, kısmi, çıktısız, derlenmeyen kod) teslim etti, 1 öğrenci katılıp teslim etmedi. Rapordaki ortalama, medyan, en yüksek/düşük, şube mevcudu, soru başarı oranı, zaman/bellek uyum oranları, Belirlenemedi sayısı ve ortalama test oranı, tablolardan ayrıca hesaplanan değerlerle aynı çıktı.
+  - Not: PostgreSQL `round()` ortadaki değeri yukarı yuvarlar (4,125 → 4,13); C#'ın varsayılanı 4,12 verir. Test PostgreSQL kuralıyla karşılaştırır.
+- Kod raporu testi: derleme hatası sayısı ve ilk hata, gizli test durumu, puan payları (3,5 + zaman + bellek = toplam), deneme sayısı.
+- Yetki testi: öğrenci 403, taslak sınav 404.
+- Ekran testleri: puan histogramı, grafik verisi (en kısa süre, medyan bellek, zaman aşımı atlanır), satır ve ayrıntı metinleri, sınıf özeti.
+- Tahmin edici testleri: düz ölçüm tam aralıkta O(1), bütçe erken bittiyse Belirlenemedi; büyüyen ölçüm bütçe bitse de korunur.
+
+**Açık kalanlar:**
+
+- **Ekranlar ve grafikler göz ile denetlenmedi.** Grafiklerin çizimi (ScottPlot) otomatik testlerle denenmedi; yalnızca grafiklere giden veri test edildi.
+- n–süre grafiğinde yalnızca ölçülen noktalar var; tasarımdaki "uyan model eğrisi" çizilmedi (model katsayıları veritabanında saklanmıyor).
+- Raporlar dosya olarak dışa aktarılamıyor (K10).
