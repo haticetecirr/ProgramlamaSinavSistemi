@@ -276,4 +276,19 @@ public sealed class QuestionBankViewModelTests(MigratedDatabaseFixture fixture) 
         await bank.DeleteCategoryCommand.ExecuteAsync(null);
         Assert.StartsWith("İçinde soru veya alt kategori", bank.ErrorMessage);
     }
+
+    /// <summary>[F9] Liste ilk yüklenene kadar "0 soru" yazmamalı (ekran kontrolünde yanıltıcıydı).</summary>
+    [Fact]
+    public async Task PageText_SaysLoading_UntilFirstPageArrives()
+    {
+        var api = await TestAccounts.InstructorAsync(fixture.Server);
+        var vm = new QuestionBankViewModel(api, _ => { });
+        Assert.Equal("Yükleniyor…", vm.PageText);
+
+        await vm.LoadCommand.ExecuteAsync(null);
+
+        Assert.True(vm.HasLoaded);
+        Assert.StartsWith("Sayfa 1 / ", vm.PageText);
+        Assert.EndsWith($"· {vm.Total} soru", vm.PageText);
+    }
 }

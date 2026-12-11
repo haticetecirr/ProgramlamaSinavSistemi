@@ -54,9 +54,19 @@ public sealed class ComplexityAnalyzer(BenchmarkRunner runner, ConcurrencyGate g
 
     /// <summary>
     /// Tasarım 16.6: ölçülen sınıf beklenenle aynı veya daha iyiyse uyumlu. Belirlenemediyse boş (eğitmen kararı).
+    /// <para>
+    /// [F9] O(n) ile O(n log n) aynı aile sayılır: ekran kontrolünde aynı O(n) çözüm bir ölçümde O(n log n) çıktı.
+    /// Tekrarlı ölçümde (8'er kez, "n tamsayı" girdisi) O(n) çözümün birim maliyet artışı −%4,5…+%6,3, O(n log n)
+    /// birleştirme sıralamasınınki %0,2…%6,7 çıktı: dağılımlar üst üste biniyor, çünkü sayıları okumak (scanf)
+    /// log n farkından çok daha pahalı. Ölçümün ayıramadığı farkla öğrenci cezalandırılmaz; ayrım gerekirse eğitmen karar verir.
+    /// </para>
     /// </summary>
     public static bool? Matches(ComplexityEstimate estimate, ComplexityClass expected) =>
-        estimate is { Status: ComplexityStatus.Estimated, Class: { } measured } ? measured <= expected : null;
+        estimate is { Status: ComplexityStatus.Estimated, Class: { } measured } ? Matches(measured, expected) : null;
+
+    /// <summary>Ölçülen sınıf beklenenle uyumlu mu (bkz. <see cref="Matches(ComplexityEstimate, ComplexityClass)"/>).</summary>
+    public static bool Matches(ComplexityClass measured, ComplexityClass expected) =>
+        measured <= expected || (measured == ComplexityClass.Linearithmic && expected == ComplexityClass.Linear);
 
     /// <summary>R², numeric(5,4) sütununa sığacak biçimde [0, 1] aralığına alınır ve yuvarlanır.</summary>
     public static decimal? R2(ComplexityEstimate estimate) =>

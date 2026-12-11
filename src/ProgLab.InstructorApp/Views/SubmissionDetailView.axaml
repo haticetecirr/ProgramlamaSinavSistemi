@@ -31,7 +31,14 @@
                 </DockPanel>
                 <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
                 <TextBlock Text="Öğrencinin cevabı:" Opacity="0.7" Margin="0,4,0,0" />
-                <SelectableTextBlock Text="{Binding AnswerText}" TextWrapping="Wrap" />
+                <!-- [F9] Kod cevabı kod yazı tipiyle (girinti ve hizalama okunur olsun). -->
+                <SelectableTextBlock Text="{Binding AnswerText}" TextWrapping="Wrap" Classes.code="{Binding IsCoding}">
+                  <SelectableTextBlock.Styles>
+                    <Style Selector="SelectableTextBlock.code">
+                      <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Courier New, monospace" />
+                    </Style>
+                  </SelectableTextBlock.Styles>
+                </SelectableTextBlock>
                 <TextBlock Text="{Binding CorrectAnswerLabel}" Opacity="0.7" Margin="0,4,0,0" />
                 <SelectableTextBlock Text="{Binding CorrectAnswer}" TextWrapping="Wrap" />
                 <StackPanel Spacing="2" IsVisible="{Binding IsCoding}" Margin="0,4,0,0">

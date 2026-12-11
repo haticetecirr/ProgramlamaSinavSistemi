@@ -397,3 +397,14 @@ Program giderek büyüyen girdilerle (n = 16, 32, 64 …) çalıştırılır. S�
 
 - **Sınıf ortamında gerçek bilgisayarlarla deneme yapılmadı.** Yük testi tek bilgisayarda yapıldı; WiFi ve öğrenci bilgisayarları kapsanmadı. [Deneme listesi](laboratuvar-deneme-listesi.md) laboratuvarda uygulanmalı.
 - Final ekranları göz ile denetlenmedi.
+
+## F9 — Ekran kontrolü düzeltmeleri (2026-12-11)
+
+Yayımlanmış uygulamalar ekranda tek tek denendi; görülen sorunlar düzeltildi.
+
+- **Karmaşıklık uyumu:** O(n) ile O(n log n) ölçümle güvenilir biçimde ayrılamıyor (tekrarlı ölçüm aralıkları örtüşüyor). `ComplexityAnalyzer.Matches` artık O(n) beklenirken O(n log n) ölçülmesini "uyumlu" sayar; eğitmenin doğrulama metni bunun nedenini yazar. Test: `ComplexityMatchTests`.
+- **Öğrenci kod editörü:** hazır C++ renkleri açık zemin içindi, koyu temada anahtar kelimeler okunmuyordu. Koyu temada okunur renkler kullanılır (`EditorHighlighting`); her rengin siyah zemindeki kontrastı ≥ 4,5:1 diye test edilir.
+- **Kod değerlendirme raporu:** zaman/bellek hücreleri kısaltıldı (R² ipucunda ve ayrıntıda), hücreler arasına boşluk ve kesilen metinler için ipucu eklendi.
+- **Grafikler:** öğrenci sayısı gösteren grafiklerde eksen yalnızca tam sayı gösterir.
+- **Sonuç ayrıntısı:** öğrencinin kod cevabı kod yazı tipiyle gösterilir.
+- **Yükleme:** soru bankası ve kayıtlı sınav düzenleyicisi, veri gelene kadar "0 soru" yerine "Yükleniyor…" yazar.

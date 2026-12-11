@@ -169,7 +169,9 @@ public sealed class ExamViewModelTests(MigratedDatabaseFixture fixture) : IClass
         var api = await TestAccounts.InstructorAsync(fixture.Server);
         var first = new ExamEditorViewModel(api, row.Exam.Id, _ => { });
         var second = new ExamEditorViewModel(api, row.Exam.Id, _ => { });
+        Assert.Equal("Yükleniyor…", first.TotalText); // [F9] sorular gelmeden "0 soru" yazmaz
         await first.LoadCommand.ExecuteAsync(null);
+        Assert.EndsWith(" puan", first.TotalText);
         await second.LoadCommand.ExecuteAsync(null);
 
         first.ExamTitle = "Birinci kayıt";

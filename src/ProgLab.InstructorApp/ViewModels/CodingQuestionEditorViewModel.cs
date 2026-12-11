@@ -331,7 +331,11 @@ public sealed partial class CodingQuestionEditorViewModel : ObservableObject
             false => $"✗{expectedText} değerinden kötü",
             null => ""
         };
-        return $"{label}: {CodeRunTexts.ComplexityLabel(measured.Value)} {verdict}{fit}".TrimEnd();
+        // [F9] Ölçüm O(n) ile O(n log n)'yi ayıramaz (bkz. sunucudaki ComplexityAnalyzer.Matches); bu yüzden uyumlu sayıldı.
+        var sameFamily = matches == true && measured == ComplexityClass.Linearithmic && expected?.Value == ComplexityClass.Linear
+            ? " — O(n) ile O(n log n) ölçümle ayrılamadığından uyumlu sayıldı"
+            : "";
+        return $"{label}: {CodeRunTexts.ComplexityLabel(measured.Value)} {verdict}{fit}{sameFamily}".TrimEnd();
     }
 
     private void ShowSummary(string text, bool passed)
