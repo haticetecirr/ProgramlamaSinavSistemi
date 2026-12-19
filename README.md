@@ -55,7 +55,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish.ps1
    ```
 
    Sunucu açılırken kullandığı derleyiciyi loga yazar. gcc yoksa çoktan seçmeli ve klasik sorular yine çalışır, yalnızca kod soruları derlenemez.
-6. `Server\ProgLab.Server.exe` dosyasını kendi klasöründen çalıştırın. İlk açılışta tablolar ve örnek veriler oluşturulur.
+6. `Server\ProgLab.Server.exe` dosyasını kendi klasöründen çalıştırın. İlk açılışta tablolar ve örnek veriler oluşturulur. İlk açılışta logda `__EFMigrationsHistory` ile ilgili bir `[ERR]` satırı görülebilir; tablo henüz oluşmadığı için normaldir.
 7. `InstructorApp\ProgLab.InstructorApp.exe` ile `egitmen` kullanıcısıyla giriş yapın. İlk parola `appsettings.Local.json` içindeki `Seed:InstructorTemporaryPassword` değeridir ve ilk girişte değiştirilir. Ana sayfada sunucunun adresi yazar.
 
 ### 3. Öğrenci bilgisayarları
@@ -74,12 +74,19 @@ Yalnızca `StudentApp` klasörünü kopyalayıp `ProgLab.StudentApp.exe` dosyas�
 
 ## Geliştirme ortamında çalıştırma
 
-Visual Studio'da `ProgLab.sln` dosyasını açın veya terminalden:
+.NET 10 SDK gerekir. Önce "Veritabanı" bölümündeki betiği çalıştırın. Sonra Visual Studio'da `ProgLab.sln` dosyasını açın veya terminalden:
 
 ```bash
 dotnet build
 dotnet test
 dotnet run --project src/ProgLab.Server
+```
+
+Sunucu açıkken uygulamalar ayrı terminallerden açılır:
+
+```bash
+dotnet run --project src/ProgLab.InstructorApp
+dotnet run --project src/ProgLab.StudentApp
 ```
 
 Sunucu `https://0.0.0.0:5000` adresini dinler, sağlık kontrolü `https://localhost:5000/api/health` adresindedir. Sertifika ilk açılışta `src/ProgLab.Server/certs/server.pfx` olarak üretilir.
